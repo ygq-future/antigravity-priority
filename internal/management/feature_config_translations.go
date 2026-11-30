@@ -4,9 +4,9 @@ const featureConfigTranslations = `        const CONFIG_ZH = {
             "zh-CN": {
                 cfgCardScheduleTitle: "自适应自动调度",
                 cfgAutoApply: "自适应配额校准",
-                cfgAutoApplyHint: "根据历史请求量与频率自适应向 Google 发起配额探测：高频时在周期上限内必校准，低频自动延后，空闲跳过",
+                cfgAutoApplyHint: "根据历史请求量与频率自适应向 Google 发起配额探测：高频时在周期上限内必校准，低频自动延后，空闲时降为极低频保底探测",
                 cfgInterval: "高频校准周期上限",
-                cfgIntervalHint: "频繁使用时的最大校准间隔（含随机抖动，如 15m, 30m, 1h）；低频自动拉长，空闲时不触发",
+                cfgIntervalHint: "频繁使用时的最大校准间隔（含随机抖动，如 15m, 30m, 1h）；低频自动拉长，空闲时降为极低频触发",
                 cfgCardPerfTitle: "探测与性能配置",
                 cfgMaxConcurrency: "最大探测并发数",
                 cfgMaxConcurrencyHint: "向 Google API 并发探测的最大协程数 (1-32)",
@@ -91,9 +91,9 @@ const featureConfigTranslations = `        const CONFIG_ZH = {
             "en-US": {
                 cfgCardScheduleTitle: "Adaptive Auto Scheduling",
                 cfgAutoApply: "Adaptive Quota Calibration",
-                cfgAutoApplyHint: "Adaptively probes quota by historical request volume & frequency: calibrates within interval when active, stretches when sparse, skips when idle",
+                cfgAutoApplyHint: "Adaptively probes quota by historical request volume & frequency: calibrates within interval when active, stretches when sparse, and drops to ultra-low-frequency fallback when idle",
                 cfgInterval: "Active Calibration Max Interval",
-                cfgIntervalHint: "Maximum calibration interval under frequent traffic (with jitter, e.g. 15m, 30m, 1h); stretches when sparse and skips when idle",
+                cfgIntervalHint: "Maximum calibration interval under frequent traffic (with jitter, e.g. 15m, 30m, 1h); stretches when sparse and drops to ultra-low-frequency when idle",
                 cfgCardPerfTitle: "Probing & Performance",
                 cfgMaxConcurrency: "Max Probe Concurrency",
                 cfgMaxConcurrencyHint: "Maximum concurrent goroutines for Google API probes (1-32)",
