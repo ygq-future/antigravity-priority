@@ -1088,3 +1088,98 @@ assertEqual(elements.customModelSelectBadge.textContent, "Gemini", "fallback bad
 `
 	runNodeFixture(t, node, "model-selector-persistence.js", harness)
 }
+
+func TestRenderDashboard_EstimatedBurnTagFormatting_NodeHarness(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not available; estimated burn rendering is checked in the Node-enabled verification environment")
+	}
+
+	harness := `
+function element(initial) {
+    var el = Object.assign({
+        hidden: false,
+        _innerHTML: "",
+        textContent: "",
+        children: [],
+        attributes: {},
+        style: {},
+        classList: {
+            classes: [],
+            add: function(c) { this.classes.push(c); },
+            remove: function(c) { this.classes = this.classes.filter(x => x !== c); },
+            contains: function(c) { return this.classes.includes(c); }
+        },
+        appendChild: function(child) {
+            this.children.push(child);
+            if (child && child.innerHTML) this._innerHTML += child.innerHTML;
+        },
+        setAttribute: function(k, v) { this.attributes[k] = v; },
+        getAttribute: function(k) { return this.attributes[k] || null; },
+        querySelectorAll: function() { return []; }
+    }, initial || {});
+    Object.defineProperty(el, "innerHTML", {
+        get: function() { return this._innerHTML; },
+        set: function(val) {
+            this._innerHTML = val;
+            if (val === "") { this.children = []; }
+        }
+    });
+    return el;
+}
+const elements = {
+    modelSelect: element({ value: "gemini-3.8-flash-high" }),
+    valTotalCreds: element(),
+    valTotalDesc: element(),
+    valBoosted: element(),
+    valDepleted: element(),
+    credentialsContainer: element()
+};
+const document = {
+    getElementById: function(id) { return elements[id] || null; },
+    createElement: function(tag) { return element({ tagName: tag }); },
+    querySelectorAll: function() { return []; }
+};
+` + templateScriptAccountDisplay + templateScriptOverviewActionsCore + templateScriptOverviewRender + `
+currentLang = "zh-CN";
+function t(key) { return key; }
+function formatCountdown() { return "04h 00m"; }
+function escapeHTML(s) { return String(s || ""); }
+function quotaWindowExpiryMode() { return ""; }
+latestDiagnostics = null;
+scheduleConfig = null;
+dynamicConfig = null;
+latestSnapshot = {
+    models: [{ id: "gemini-3.8-flash-high", quota_pool: "gemini" }],
+    groups: {
+        gemini: {
+            items: [{
+                auth_index: "auth-live",
+                email: "live@example.com",
+                plan_type: "pro",
+                routing_status: "active",
+                pool_eligible: true,
+                target: { priority: 100, disabled: false },
+                estimated_short_burn_pct: 2.4,
+                estimated_long_burn_pct: 0.36,
+                quota_windows: {
+                    gemini_5h: { remaining: 78, reset_at: "2026-11-22T14:00:00Z" },
+                    gemini_7d: { remaining: 90, reset_at: "2026-11-25T10:00:00Z" },
+                    claude_5h: { remaining: 70, reset_at: "2026-11-22T14:00:00Z" },
+                    claude_7d: { remaining: 85, reset_at: "2026-11-25T10:00:00Z" }
+                }
+            }]
+        }
+    }
+};
+renderDashboard();
+const html = elements.credentialsContainer.innerHTML;
+if (html.indexOf("78%") < 0 || html.indexOf("预估 -2%") < 0) {
+    throw new Error("expected 78% with estimated -2% burn tag, got: " + html);
+}
+if (html.indexOf("预估 -0%") >= 0) {
+    throw new Error("fractional burn below 0.5% must not render 预估 -0%: " + html);
+}
+`
+	runNodeFixture(t, node, "estimated-burn-tag.js", harness)
+}

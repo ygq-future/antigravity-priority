@@ -93,6 +93,12 @@ func EvaluateRoutingAndSnapshot(input RoutingEngineInput) (RoutingEngineOutput, 
 			if qw, ok := quotaWindowsByAuth[authIndex]; ok {
 				snap.Items[index].QuotaWindows = qw
 			}
+			if input.Store != nil {
+				if entry, ok := input.Store.GetEntry(authIndex, string(group)); ok {
+					snap.Items[index].EstimatedShortBurnPct = entry.EstimatedShortBurnPct
+					snap.Items[index].EstimatedLongBurnPct = entry.EstimatedLongBurnPct
+				}
+			}
 			_, overridden := warmup.WarmupOverride(authIndex)
 			isFree := snap.Items[index].PlanType == string(core.PlanTypeFree)
 			snap.Items[index].WarmupOverridden = overridden && !isFree

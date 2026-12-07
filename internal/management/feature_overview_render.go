@@ -410,8 +410,9 @@ const templateScriptOverviewRender = `        function resolveModelPool(modelId)
                     if (b.isActive) {
                         const isShort = b.id.indexOf("5h") >= 0;
                         const estVal = isShort ? (item.estimated_short_burn_pct || 0) : (item.estimated_long_burn_pct || 0);
-                        if (estVal > 0) {
-                            estBurnTag = " <span class=\"meter-est-burn\">(" + (currentLang === "zh-CN" ? "预估 -" : "est. -") + Math.round(estVal) + "%)</span>";
+                        const estRounded = Math.round(estVal);
+                        if (estRounded > 0) {
+                            estBurnTag = " <span class=\"meter-est-burn\">(" + (currentLang === "zh-CN" ? "预估 -" : "est. -") + estRounded + "%)</span>";
                         }
                     }
 

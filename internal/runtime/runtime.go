@@ -986,32 +986,65 @@ func (r *Runtime) commitRoutingAndSnapshotWithInventory(
 	return out.Snapshot, nil
 }
 
-func (r *Runtime) syncSnapshotCooldown(authIndex string, candidatesByPool map[string]PrecomputedCandidate) {
+func snapshotItemMatchesAuth(item apply.SnapshotItem, authIndex string) bool {
+	return snapshotAuthIndex(item) == authIndex || item.Name == authIndex || item.Identity.Email == authIndex
+}
+
+func mergeEvaluatedSnapshotItem(existing, evaluated apply.SnapshotItem) apply.SnapshotItem {
+	merged := cloneSnapshotItem(evaluated)
+	merged.Identity = existing.Identity
+	if merged.Identity.Email == "" {
+		merged.Identity.Email = evaluated.Identity.Email
+	}
+	if existing.Name != "" {
+		merged.Name = existing.Name
+	}
+	if existing.AuthIndex != "" {
+		merged.AuthIndex = existing.AuthIndex
+	}
+	if existing.Account != "" {
+		merged.Account = existing.Account
+	}
+	if existing.Email != "" {
+		merged.Email = existing.Email
+	}
+	merged.Host = existing.Host
+	if merged.PlanType == "" {
+		merged.PlanType = existing.PlanType
+	}
+	if len(merged.SupportedModels) == 0 && len(existing.SupportedModels) > 0 {
+		merged.SupportedModels = append([]string(nil), existing.SupportedModels...)
+	}
+	return merged
+}
+
+func (r *Runtime) syncSnapshotFromEvaluation(authIndex string, evalSnap apply.SnapshotSet) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.latestSnapshotSet == nil {
 		return
 	}
+	if !evalSnap.ObservedAt.IsZero() {
+		r.latestSnapshotSet.ObservedAt = evalSnap.ObservedAt
+	}
 	for groupKey, group := range r.latestSnapshotSet.Groups {
-		cand, ok := candidatesByPool[groupKey]
+		evalGroup, ok := evalSnap.Groups[groupKey]
 		if !ok {
 			continue
 		}
+		var evalItem *apply.SnapshotItem
+		for idx := range evalGroup.Items {
+			if snapshotItemMatchesAuth(evalGroup.Items[idx], authIndex) {
+				evalItem = &evalGroup.Items[idx]
+				break
+			}
+		}
+		if evalItem == nil {
+			continue
+		}
 		for i, item := range group.Items {
-			if snapshotAuthIndex(item) == authIndex || item.Name == authIndex || item.Identity.Email == authIndex {
-				group.Items[i].Target.Priority = cand.Priority
-				group.Items[i].Target.Disabled = cand.Disabled
-				group.Items[i].RoutingStatus = cand.RoutingStatus
-				eligible := cand.PoolEligible
-				group.Items[i].PoolEligible = &eligible
-				group.Items[i].Reason = host.RedactBytes([]byte(cand.Reason))
-				if !cand.CooldownUntil.IsZero() {
-					until := cand.CooldownUntil
-					group.Items[i].CooldownUntil = &until
-				} else {
-					group.Items[i].CooldownUntil = nil
-				}
-				group.Items[i].IsBoosted = cand.IsBoosted
+			if snapshotItemMatchesAuth(item, authIndex) {
+				group.Items[i] = mergeEvaluatedSnapshotItem(item, *evalItem)
 			}
 		}
 		r.latestSnapshotSet.Groups[groupKey] = group

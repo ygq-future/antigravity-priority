@@ -243,6 +243,30 @@ func cloneBoolPointer(value *bool) *bool {
 	return &cloned
 }
 
+func cloneSnapshotItem(item apply.SnapshotItem) apply.SnapshotItem {
+	cloned := item
+	cloned.CooldownUntil = cloneTimePointer(item.CooldownUntil)
+	cloned.PoolEligible = cloneBoolPointer(item.PoolEligible)
+	cloned.ResetAt = cloneTimePointer(item.ResetAt)
+	cloned.ShortWindowResetAt = cloneTimePointer(item.ShortWindowResetAt)
+	cloned.LongWindowResetAt = cloneTimePointer(item.LongWindowResetAt)
+	cloned.ShortWindowRemaining = cloneInt64Pointer(item.ShortWindowRemaining)
+	cloned.LongWindowRemaining = cloneInt64Pointer(item.LongWindowRemaining)
+	cloned.QuotaWindows.Gemini5h.Remaining = cloneInt64Pointer(item.QuotaWindows.Gemini5h.Remaining)
+	cloned.QuotaWindows.Gemini5h.ResetAt = cloneTimePointer(item.QuotaWindows.Gemini5h.ResetAt)
+	cloned.QuotaWindows.Gemini7d.Remaining = cloneInt64Pointer(item.QuotaWindows.Gemini7d.Remaining)
+	cloned.QuotaWindows.Gemini7d.ResetAt = cloneTimePointer(item.QuotaWindows.Gemini7d.ResetAt)
+	cloned.QuotaWindows.Claude5h.Remaining = cloneInt64Pointer(item.QuotaWindows.Claude5h.Remaining)
+	cloned.QuotaWindows.Claude5h.ResetAt = cloneTimePointer(item.QuotaWindows.Claude5h.ResetAt)
+	cloned.QuotaWindows.Claude7d.Remaining = cloneInt64Pointer(item.QuotaWindows.Claude7d.Remaining)
+	cloned.QuotaWindows.Claude7d.ResetAt = cloneTimePointer(item.QuotaWindows.Claude7d.ResetAt)
+	if item.SupportedModels != nil {
+		cloned.SupportedModels = make([]string, len(item.SupportedModels))
+		copy(cloned.SupportedModels, item.SupportedModels)
+	}
+	return cloned
+}
+
 func cloneSnapshotSet(snapshot apply.SnapshotSet) apply.SnapshotSet {
 	cloned := snapshot
 	if snapshot.Models != nil {
@@ -254,26 +278,7 @@ func cloneSnapshotSet(snapshot apply.SnapshotSet) apply.SnapshotSet {
 		clonedGroup := groupSnapshot
 		items := make([]apply.SnapshotItem, len(groupSnapshot.Items))
 		for index, item := range groupSnapshot.Items {
-			items[index] = item
-			items[index].CooldownUntil = cloneTimePointer(item.CooldownUntil)
-			items[index].PoolEligible = cloneBoolPointer(item.PoolEligible)
-			items[index].ResetAt = cloneTimePointer(item.ResetAt)
-			items[index].ShortWindowResetAt = cloneTimePointer(item.ShortWindowResetAt)
-			items[index].LongWindowResetAt = cloneTimePointer(item.LongWindowResetAt)
-			items[index].ShortWindowRemaining = cloneInt64Pointer(item.ShortWindowRemaining)
-			items[index].LongWindowRemaining = cloneInt64Pointer(item.LongWindowRemaining)
-			items[index].QuotaWindows.Gemini5h.Remaining = cloneInt64Pointer(item.QuotaWindows.Gemini5h.Remaining)
-			items[index].QuotaWindows.Gemini5h.ResetAt = cloneTimePointer(item.QuotaWindows.Gemini5h.ResetAt)
-			items[index].QuotaWindows.Gemini7d.Remaining = cloneInt64Pointer(item.QuotaWindows.Gemini7d.Remaining)
-			items[index].QuotaWindows.Gemini7d.ResetAt = cloneTimePointer(item.QuotaWindows.Gemini7d.ResetAt)
-			items[index].QuotaWindows.Claude5h.Remaining = cloneInt64Pointer(item.QuotaWindows.Claude5h.Remaining)
-			items[index].QuotaWindows.Claude5h.ResetAt = cloneTimePointer(item.QuotaWindows.Claude5h.ResetAt)
-			items[index].QuotaWindows.Claude7d.Remaining = cloneInt64Pointer(item.QuotaWindows.Claude7d.Remaining)
-			items[index].QuotaWindows.Claude7d.ResetAt = cloneTimePointer(item.QuotaWindows.Claude7d.ResetAt)
-			if item.SupportedModels != nil {
-				items[index].SupportedModels = make([]string, len(item.SupportedModels))
-				copy(items[index].SupportedModels, item.SupportedModels)
-			}
+			items[index] = cloneSnapshotItem(item)
 		}
 		clonedGroup.Items = items
 		cloned.Groups[group] = clonedGroup

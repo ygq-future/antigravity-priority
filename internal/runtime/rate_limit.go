@@ -331,13 +331,11 @@ func (r *Runtime) triggerFailure(ctx context.Context, input failureInput) error 
 		return fmt.Errorf("persist health cooldown: %w", err)
 	}
 
-	var candidatesByPool map[string]PrecomputedCandidate
 	if len(allCreds) > 0 {
-		candidatesByPool, _, _ = r.recomputeAndCaptureRouting(now, input.AuthIndex, allCreds)
+		_, _, _ = r.recomputeAndCaptureRouting(now, input.AuthIndex, allCreds)
 	} else {
-		candidatesByPool, _, _ = r.recomputeAndCaptureRouting(now, input.AuthIndex)
+		_, _, _ = r.recomputeAndCaptureRouting(now, input.AuthIndex)
 	}
-	r.syncSnapshotCooldown(input.AuthIndex, candidatesByPool)
 
 	snapshot := apply.Snapshot(priority.Plan{
 		DecidedAt: now,
@@ -415,8 +413,7 @@ func (r *Runtime) observeUsageSuccess(ctx context.Context, authIndex, modelGroup
 		if stateDirty {
 			_ = store.SaveStateAtomic(ctx)
 		}
-		candidatesByPool, _, _ := r.recomputeAndCaptureRouting(now, authIndex)
-		r.syncSnapshotCooldown(authIndex, candidatesByPool)
+		_, _, _ = r.recomputeAndCaptureRouting(now, authIndex)
 		r.signalRateLimitWorker()
 		return nil
 	}
@@ -607,8 +604,7 @@ func (r *Runtime) rescheduleFailure(ctx context.Context, store *state.Store, ent
 	entry.ProbeEnabled = true
 	store.SetCooldown(entry)
 	_ = store.SaveStateAtomic(ctx)
-	candidatesByPool, _, _ := r.recomputeAndCaptureRouting(now, entry.AuthIndex)
-	r.syncSnapshotCooldown(entry.AuthIndex, candidatesByPool)
+	_, _, _ = r.recomputeAndCaptureRouting(now, entry.AuthIndex)
 	r.signalRateLimitWorker()
 }
 
@@ -618,8 +614,7 @@ func (r *Runtime) escalateAuthProblem(ctx context.Context, store *state.Store, e
 	accountKey := state.CooldownKey(entry.AuthIndex, "")
 	if existing, active := store.GetCooldown(accountKey); active && now.Before(existing.CooldownUntil) {
 		_ = store.SaveStateAtomic(ctx)
-		candidatesByPool, _, _ := r.recomputeAndCaptureRouting(now, entry.AuthIndex)
-		r.syncSnapshotCooldown(entry.AuthIndex, candidatesByPool)
+		_, _, _ = r.recomputeAndCaptureRouting(now, entry.AuthIndex)
 		return
 	}
 	kind := state.FailureUnauthorized
@@ -639,8 +634,7 @@ func (r *Runtime) escalateAuthProblem(ctx context.Context, store *state.Store, e
 	}
 	store.SetCooldown(accountEntry)
 	_ = store.SaveStateAtomic(ctx)
-	candidatesByPool, _, _ := r.recomputeAndCaptureRouting(now, entry.AuthIndex)
-	r.syncSnapshotCooldown(entry.AuthIndex, candidatesByPool)
+	_, _, _ = r.recomputeAndCaptureRouting(now, entry.AuthIndex)
 	r.signalRateLimitWorker()
 }
 
@@ -767,7 +761,6 @@ func (r *Runtime) applyCooldownRecovery(ctx context.Context, store *state.Store,
 		return fmt.Errorf("persist cooldown recovery: %w", err)
 	}
 	candidatesByPool, credential, found := r.recomputeAndCaptureRouting(now, entry.AuthIndex)
-	r.syncSnapshotCooldown(entry.AuthIndex, candidatesByPool)
 	if !found {
 		credential = core.Credential{
 			AuthIndex: entry.AuthIndex,
@@ -813,7 +806,7 @@ func (r *Runtime) recomputeAndCaptureRouting(now time.Time, authIndex string, ex
 	} else {
 		credentials = r.resolveCurrentCredentials()
 	}
-	captured := r.router.EvaluateAndCapture(authIndex, func(models []apply.ModelOption, supportedMap map[string][]string) (RoutingEngineOutput, error) {
+	captured, evalSnap, snapOK := r.router.EvaluateAndCapture(authIndex, func(models []apply.ModelOption, supportedMap map[string][]string) (RoutingEngineOutput, error) {
 		return EvaluateRoutingAndSnapshot(RoutingEngineInput{
 			Credentials:           credentials,
 			Store:                 store,
@@ -823,6 +816,9 @@ func (r *Runtime) recomputeAndCaptureRouting(now time.Time, authIndex string, ex
 			SupportedModelsByAuth: supportedMap,
 		})
 	})
+	if snapOK {
+		r.syncSnapshotFromEvaluation(authIndex, evalSnap)
+	}
 	for _, cred := range credentials {
 		if cred.AuthIndex == authIndex || cred.Name == authIndex || cred.Email == authIndex {
 			return captured, cred, true
@@ -1009,8 +1005,7 @@ func (r *Runtime) ClearCooldown(ctx context.Context, req management.ClearCooldow
 			}
 			credentials := r.resolveCurrentCredentials()
 			for idx := range affectedAuths {
-				candidatesByPool, _, _ := r.recomputeAndCaptureRouting(now, idx, credentials)
-				r.syncSnapshotCooldown(idx, candidatesByPool)
+				_, _, _ = r.recomputeAndCaptureRouting(now, idx, credentials)
 			}
 			summary := fmt.Sprintf("manual cooldown clear removed=%d kind=%s", len(removed), firstNonEmpty(kind, "all"))
 			if recErr := r.state.RecordRunEvent(ctx, true, summary, RunHistoryEntry{

@@ -3550,3 +3550,128 @@ func TestRuntime_PromptGuardSyncEndToEnd(t *testing.T) {
 		t.Fatalf("expected remote trigger 2 updated, got %+v", rules2[1])
 	}
 }
+
+func TestRuntime_UsageHandleUpdatesLatestSnapshotQuotaImmediately(t *testing.T) {
+	ctx := context.Background()
+	clock := &testClock{now: time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)}
+	cachePath := filepath.Join(t.TempDir(), "cache.json")
+	authPath := filepath.Join(t.TempDir(), "auth-live.json")
+	if err := os.WriteFile(authPath, []byte(`{"email":"live-user@example.com","priority":10,"disabled":false}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	seedStore, err := state.Load(ctx, cachePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shortReset := clock.now.Add(4 * time.Hour)
+	longReset := clock.now.Add(72 * time.Hour)
+	remShort := int64(80)
+	remLong := int64(90)
+	claudeShort := int64(70)
+	claudeLong := int64(85)
+	if err := seedStore.MarkProbeSuccess(ctx, state.ProbeSuccess{
+		AuthIndex:            "auth-live",
+		Provider:             core.ProviderAntigravity,
+		ModelGroup:           "gemini",
+		ObservedAt:           clock.now,
+		ResetAt:              shortReset,
+		Remaining:            remShort,
+		ShortWindowResetAt:   shortReset,
+		ShortWindowRemaining: &remShort,
+		LongWindowResetAt:    longReset,
+		LongWindowRemaining:  &remLong,
+		PlanType:             core.PlanTypePro,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := seedStore.MarkProbeSuccess(ctx, state.ProbeSuccess{
+		AuthIndex:            "auth-live",
+		Provider:             core.ProviderAntigravity,
+		ModelGroup:           "claude_gpt",
+		ObservedAt:           clock.now,
+		ResetAt:              shortReset,
+		Remaining:            claudeShort,
+		ShortWindowResetAt:   shortReset,
+		ShortWindowRemaining: &claudeShort,
+		LongWindowResetAt:    longReset,
+		LongWindowRemaining:  &claudeLong,
+		PlanType:             core.PlanTypePro,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := seedStore.SaveAtomic(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	mock := newMockHost()
+	mock.files = []host.AuthFile{
+		{Name: "live-account", AuthIndex: "auth-live", Provider: "antigravity", Status: "active"},
+	}
+	mock.authDocs["auth-live"] = host.AuthDocument{AuthIndex: "auth-live", Path: authPath}
+	mock.modelsEntries = []host.AuthModelsEntry{
+		{ID: "auth-live", AuthIndex: "auth-live", Provider: "antigravity", Models: []string{"gemini-3.8-flash-high", "claude-sonnet-5-5-high"}},
+	}
+
+	r := newTestRuntime(t, runtime.Options{
+		Host:                     mock,
+		StateCachePath:           cachePath,
+		Clock:                    clock,
+		DisableBackgroundWorkers: true,
+	})
+	t.Cleanup(func() { _ = r.Shutdown(context.Background()) })
+	if _, err := r.Register(ctx, runtime.RegisterRequest{ConfigYAML: "enabled: true\n"}); err != nil {
+		t.Fatal(err)
+	}
+
+	initialSnap, err := r.SyncHost(ctx)
+	if err != nil {
+		t.Fatalf("SyncHost failed: %v", err)
+	}
+	initialGemini := initialSnap.Groups["gemini"].Items[0]
+	if initialGemini.ShortWindowRemaining == nil || *initialGemini.ShortWindowRemaining != 80 {
+		t.Fatalf("initial gemini 5h = %v, want 80", initialGemini.ShortWindowRemaining)
+	}
+	if initialGemini.Identity.Email != "live-user@example.com" {
+		t.Fatalf("initial enriched email = %q, want live-user@example.com", initialGemini.Identity.Email)
+	}
+
+	clock.Advance(30 * time.Second)
+	// Default Gemini TokensPerShortPct = 80,000; 160,000 weighted tokens = 2% short burn -> 78% remaining
+	payload := []byte(`{"Provider":"antigravity","Model":"gemini-3.8-flash-high","AuthIndex":"auth-live","Failed":false,"Detail":{"InputTokens":160000,"OutputTokens":0,"TotalTokens":160000}}`)
+	resp := r.Handle(ctx, runtime.MethodUsageHandle, payload)
+	var env runtime.Envelope
+	if err := json.Unmarshal(resp, &env); err != nil || !env.OK {
+		t.Fatalf("usage event failed: %s", resp)
+	}
+
+	updatedSnap, err := r.LatestSnapshot(ctx)
+	if err != nil {
+		t.Fatalf("LatestSnapshot failed: %v", err)
+	}
+	geminiItem := updatedSnap.Groups["gemini"].Items[0]
+	if geminiItem.ShortWindowRemaining == nil || *geminiItem.ShortWindowRemaining != 78 {
+		t.Fatalf("LatestSnapshot gemini ShortWindowRemaining = %v, want 78", geminiItem.ShortWindowRemaining)
+	}
+	if geminiItem.QuotaWindows.Gemini5h.Remaining == nil || *geminiItem.QuotaWindows.Gemini5h.Remaining != 78 {
+		t.Fatalf("LatestSnapshot QuotaWindows.Gemini5h.Remaining = %v, want 78", geminiItem.QuotaWindows.Gemini5h.Remaining)
+	}
+	if geminiItem.EstimatedShortBurnPct < 1.99 || geminiItem.EstimatedShortBurnPct > 2.01 {
+		t.Fatalf("LatestSnapshot EstimatedShortBurnPct = %v, want ~2.0", geminiItem.EstimatedShortBurnPct)
+	}
+	if geminiItem.Identity.Email != "live-user@example.com" {
+		t.Fatalf("enriched email lost after usage sync: got %q", geminiItem.Identity.Email)
+	}
+	if len(geminiItem.SupportedModels) != 2 {
+		t.Fatalf("supported models lost after usage sync: got %v", geminiItem.SupportedModels)
+	}
+
+	// Cross-pool view (claude_gpt card) also mirrors updated Gemini5h in QuotaWindows
+	claudeItem := updatedSnap.Groups["claude_gpt"].Items[0]
+	if claudeItem.QuotaWindows.Gemini5h.Remaining == nil || *claudeItem.QuotaWindows.Gemini5h.Remaining != 78 {
+		t.Fatalf("claude_gpt QuotaWindows.Gemini5h.Remaining = %v, want 78", claudeItem.QuotaWindows.Gemini5h.Remaining)
+	}
+	if claudeItem.EstimatedShortBurnPct != 0 {
+		t.Fatalf("claude_gpt EstimatedShortBurnPct = %v, want 0", claudeItem.EstimatedShortBurnPct)
+	}
+}

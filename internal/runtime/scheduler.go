@@ -350,7 +350,7 @@ func (pr *poolRouter) EvaluateAndCommit(
 func (pr *poolRouter) EvaluateAndCapture(
 	authIndex string,
 	evalFn func(models []apply.ModelOption, supportedMap map[string][]string) (RoutingEngineOutput, error),
-) map[string]PrecomputedCandidate {
+) (map[string]PrecomputedCandidate, apply.SnapshotSet, bool) {
 	pr.mu.Lock()
 	defer pr.mu.Unlock()
 	pr.ensureMapsLocked()
@@ -365,7 +365,10 @@ func (pr *poolRouter) EvaluateAndCapture(
 			captured[string(pool)] = cand
 		}
 	}
-	return captured
+	if err != nil {
+		return captured, apply.SnapshotSet{}, false
+	}
+	return captured, out.Snapshot, true
 }
 
 // resolveCurrentCredentials extracts current known credentials from host or state cache without holding r.router.mu.
