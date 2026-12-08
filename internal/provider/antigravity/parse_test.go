@@ -608,3 +608,47 @@ func TestParseAllModelGroups_TwoPools(t *testing.T) {
 		t.Errorf("claude long window = %v, want 45", claude.LongWindowRemaining)
 	}
 }
+
+func TestParseAllModelGroups_MissingResetTimeWhenFull(t *testing.T) {
+	raw := []byte(`{"groups":[
+		{"displayName":"Gemini Models","description":"Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen","buckets":[
+			{"bucketId":"gemini-weekly","displayName":"Weekly Limit Remaining","window":"weekly","resetTime":"2026-12-13T08:49:26Z","remainingFraction":0.6301661},
+			{"bucketId":"gemini-5h","displayName":"Five Hour Limit Remaining","window":"5h","resetTime":"2026-12-08T11:12:27Z","remainingFraction":0.86036634}
+		]},
+		{"displayName":"Claude and GPT models","description":"Models within this group: Claude Opus 5.5, Claude Sonnet 5.5","buckets":[
+			{"bucketId":"3p-weekly","displayName":"Weekly Limit Remaining","window":"weekly","remainingFraction":1},
+			{"bucketId":"3p-5h","displayName":"Five Hour Limit Remaining","window":"5h","remainingFraction":1}
+		]}
+	]}`)
+	now := time.Date(2026, 12, 8, 6, 40, 0, 0, time.UTC)
+
+	results := ParseAllModelGroups(raw, now)
+	if len(results) != 2 {
+		t.Fatalf("expected 2 results, got %d", len(results))
+	}
+
+	gemini, ok := results[ModelGroupGemini]
+	if !ok || gemini.Status != StatusReady {
+		t.Fatalf("gemini not ready: %+v", gemini)
+	}
+	if gemini.ShortWindowRemaining == nil || *gemini.ShortWindowRemaining != 86 {
+		t.Errorf("gemini short window = %v, want 86", gemini.ShortWindowRemaining)
+	}
+	if gemini.LongWindowRemaining == nil || *gemini.LongWindowRemaining != 63 {
+		t.Errorf("gemini long window = %v, want 63", gemini.LongWindowRemaining)
+	}
+
+	claude, ok := results[ModelGroupClaudeGPT]
+	if !ok || claude.Status != StatusReady {
+		t.Fatalf("claude not ready: %+v", claude)
+	}
+	if claude.ShortWindowRemaining == nil || *claude.ShortWindowRemaining != 100 {
+		t.Errorf("claude short window = %v, want 100", claude.ShortWindowRemaining)
+	}
+	if claude.LongWindowRemaining == nil || *claude.LongWindowRemaining != 100 {
+		t.Errorf("claude long window = %v, want 100", claude.LongWindowRemaining)
+	}
+	if claude.ResetAt != nil || claude.ShortWindowResetAt != nil || claude.LongWindowResetAt != nil {
+		t.Errorf("expected nil reset times for full unused 3p buckets, got reset=%v short=%v long=%v", claude.ResetAt, claude.ShortWindowResetAt, claude.LongWindowResetAt)
+	}
+}

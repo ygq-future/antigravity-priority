@@ -240,13 +240,19 @@ func isMoreConservative(candidate candidateWindow, current candidateWindow) bool
 }
 
 func quotaFieldsToWindow(rawRemaining any, rawReset any, windowType WindowType) (candidateWindow, bool) {
-	resetAt, ok := parseAnyTime(rawReset)
-	if !ok {
-		return candidateWindow{}, false
-	}
 	remaining, ok := remainingPercent(rawRemaining)
 	if !ok {
 		return candidateWindow{}, false
+	}
+	var resetAt *time.Time
+	if rawReset != nil {
+		if str, isStr := rawReset.(string); !isStr || strings.TrimSpace(str) != "" {
+			parsed, ok := parseAnyTime(rawReset)
+			if !ok {
+				return candidateWindow{}, false
+			}
+			resetAt = parsed
+		}
 	}
 	return candidateWindow{resetAt: resetAt, remaining: int64(math.Round(remaining)), window: windowType}, true
 }

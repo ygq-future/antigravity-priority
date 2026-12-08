@@ -425,7 +425,9 @@ func main() {
 		if err := dev.runtime.Shutdown(shutdownContext); err != nil {
 			log.Printf("devserver runtime shutdown: %v", err)
 		}
-		<-serverError
+		if err := <-serverError; err != nil && err != http.ErrServerClosed {
+			log.Printf("devserver error: %v", err)
+		}
 	}
 }
 
