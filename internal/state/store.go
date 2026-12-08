@@ -87,6 +87,16 @@ type ProbeSuccess struct {
 	PlanType             core.PlanType
 	SampleCapacity       int
 	ProbeRoundID         string
+	UsageWatermark       *UsageWatermark
+}
+
+// UsageWatermark captures the local estimated usage counters at the moment an
+// asynchronous single-account probe is launched, so concurrent requests
+// completed while the probe is in flight are preserved when the probe settles.
+type UsageWatermark struct {
+	PendingWeightedTokens float64
+	EstimatedShortBurnPct float64
+	EstimatedLongBurnPct  float64
 }
 
 // ProbeSampleRecord identifies a quota sample appended during a probe round.
@@ -819,6 +829,22 @@ func (s *Store) MarkProbeSuccess(ctx context.Context, success ProbeSuccess) erro
 			capacity = DefaultQuotaSampleCapacity
 		}
 	}
+	stepPendingTokens := prev.PendingWeightedTokens
+	stepEstimatedShortPct := prev.EstimatedShortBurnPct
+	var remPendingTokens, remShortBurnPct, remLongBurnPct float64
+	lastUsageAt := time.Time{}
+	if success.UsageWatermark != nil {
+		wm := success.UsageWatermark
+		stepPendingTokens = min(prev.PendingWeightedTokens, max(0, wm.PendingWeightedTokens))
+		stepEstimatedShortPct = min(prev.EstimatedShortBurnPct, max(0, wm.EstimatedShortBurnPct))
+		remPendingTokens = max(0, prev.PendingWeightedTokens-max(0, wm.PendingWeightedTokens))
+		remShortBurnPct = max(0, prev.EstimatedShortBurnPct-max(0, wm.EstimatedShortBurnPct))
+		remLongBurnPct = max(0, prev.EstimatedLongBurnPct-max(0, wm.EstimatedLongBurnPct))
+		if remPendingTokens > 0 {
+			lastUsageAt = prev.LastUsageAt
+		}
+	}
+
 	learningOut := CalibrateQuotaLearning(QuotaLearningInput{
 		ModelGroup:                   success.ModelGroup,
 		PrevCycleBurnRate:            prev.CycleBurnRate,
@@ -827,8 +853,8 @@ func (s *Store) MarkProbeSuccess(ctx context.Context, success ProbeSuccess) erro
 		LearningBaselineSequence:     prev.LearningBaselineSequence,
 		PrevShortResetAt:             prev.ShortWindowResetAt,
 		PrevShortRemaining:           prev.ShortWindowRemaining,
-		StepPendingTokens:            prev.PendingWeightedTokens,
-		StepEstimatedShortPct:        prev.EstimatedShortBurnPct,
+		StepPendingTokens:            stepPendingTokens,
+		StepEstimatedShortPct:        stepEstimatedShortPct,
 		LearningPendingTokens:        prev.LearningPendingTokens,
 		LearningEstimatedShortPct:    prev.LearningEstimatedShortPct,
 		SensitivityAnomalyStreak:     prev.SensitivityAnomalyStreak,
@@ -859,15 +885,15 @@ func (s *Store) MarkProbeSuccess(ctx context.Context, success ProbeSuccess) erro
 		CycleBurnRate:                learningOut.CycleBurnRate,
 		Samples:                      newSamples,
 		LearningBaselineSequence:     learningOut.LearningBaselineSequence,
-		PendingWeightedTokens:        0,
-		EstimatedShortBurnPct:        0,
-		EstimatedLongBurnPct:         0,
+		PendingWeightedTokens:        remPendingTokens,
+		EstimatedShortBurnPct:        remShortBurnPct,
+		EstimatedLongBurnPct:         remLongBurnPct,
 		LearningPendingTokens:        learningOut.LearningPendingTokens,
 		LearningEstimatedShortPct:    learningOut.LearningEstimatedShortPct,
 		TokensPerShortPct:            learningOut.TokensPerShortPct,
 		SensitivityAnomalyStreak:     learningOut.SensitivityAnomalyStreak,
 		LastAnomalyTokensPerShortPct: learningOut.LastAnomalyTokensPerShortPct,
-		LastUsageAt:                  time.Time{},
+		LastUsageAt:                  lastUsageAt,
 		LastError:                    "",
 		LastFailureAt:                time.Time{},
 		AuthInvalid:                  success.AuthInvalid,
@@ -975,6 +1001,33 @@ func (s *Store) RecordUsageConsumption(authIndex, modelGroup string, weightedTok
 	entry.LearningEstimatedShortPct += deltaShortPct
 	s.entries[key] = entry
 
+}
+
+// CaptureUsageWatermarks snapshots the current local estimated usage counters
+// for all model groups of an account before launching an asynchronous probe.
+func (s *Store) CaptureUsageWatermarks(authIndex string) map[string]UsageWatermark {
+	normAuth := authIndexKey(authIndex)
+	if normAuth == "" {
+		return nil
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var result map[string]UsageWatermark
+	for _, entry := range s.entries {
+		if authIndexKey(entry.AuthIndex) != normAuth {
+			continue
+		}
+		if result == nil {
+			result = make(map[string]UsageWatermark, 3)
+		}
+		result[entry.ModelGroup] = UsageWatermark{
+			PendingWeightedTokens: entry.PendingWeightedTokens,
+			EstimatedShortBurnPct: entry.EstimatedShortBurnPct,
+			EstimatedLongBurnPct:  entry.EstimatedLongBurnPct,
+		}
+	}
+	return result
 }
 
 // GetEntry retrieves a copy of the cached entry for authIndex and modelGroup.

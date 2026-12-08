@@ -65,6 +65,9 @@ type Runtime struct {
 	tierProbeMu              sync.Mutex
 	tierProbeInFlight        map[string]bool
 	tierProbeLastAt          map[string]time.Time
+	idleResumeMu             sync.Mutex
+	idleResumeInFlight       map[string]bool
+	idleResumeLastAt         map[string]time.Time
 }
 
 // New creates an initialized Runtime instance.

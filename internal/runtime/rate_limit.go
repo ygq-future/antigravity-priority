@@ -379,6 +379,9 @@ func (r *Runtime) observeUsageSuccess(ctx context.Context, authIndex, modelGroup
 			stateDirty = true
 		}
 	}
+	if storeErr == nil {
+		r.maybeTriggerIdleResumeProbe(store, authIndex, modelGroup, now)
+	}
 
 	key := state.CooldownKey(authIndex, modelGroup)
 	r.rateLimiter.RecordSuccess(key, authIndex, now)

@@ -194,14 +194,10 @@ const templateScriptOverviewRender = `        var stripModelThinkingSuffix = typ
                     } else if (sched.mode === "idle") {
                         var prevReq = Number(sched.prev_window_requests || 0);
                         var currReq = Number(sched.curr_window_requests || 0);
-                        var idleNext = sched.next_run_at || "";
                         var idleTitle = currentLang === "zh-CN"
-                            ? ("前窗口请求 " + prevReq + " 次，当前窗口 " + currReq + " 次；空闲期间按长周期兜底校准")
-                            : ("Prev window: " + prevReq + " reqs, current: " + currReq + " reqs; low-rate idle fallback check");
-                        var idleCountdown = idleNext
-                            ? (" <span class=\"meter-countdown\" data-scheduler-countdown=\"" + escapeHTML(idleNext) + "\" style=\"color:var(--text-muted); font-size:11px;\">(" + formatCountdown(idleNext) + ")</span>")
-                            : "";
-                        el.innerHTML = (currentLang === "zh-CN" ? "调度模式: " : "Schedule: ") + "<span title=\"" + escapeHTML(idleTitle) + "\" style=\"color:var(--text-muted); font-weight:600;\">" + t("scheduleModeIdle") + "</span>" + idleCountdown;
+                            ? ("前窗口请求 " + prevReq + " 次，当前窗口 " + currReq + " 次；空闲跳过自动探测，复工首单后按需校准")
+                            : ("Prev window: " + prevReq + " reqs, current: " + currReq + " reqs; skipping probes while idle, calibrating on resume");
+                        el.innerHTML = (currentLang === "zh-CN" ? "调度模式: " : "Schedule: ") + "<span title=\"" + escapeHTML(idleTitle) + "\" style=\"color:var(--text-muted); font-weight:600;\">" + t("scheduleModeIdle") + "</span>";
                     } else {
                         var nextRunAt = sched.next_run_at;
                         var nextStr = nextRunAt ? formatCountdown(nextRunAt) : (sched.next_wait || "-");

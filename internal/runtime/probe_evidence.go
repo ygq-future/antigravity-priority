@@ -240,6 +240,19 @@ func runProbeJobs(ctx context.Context, input collectInput, jobs []probeJob, roun
 }
 
 func probeAndRecord(ctx context.Context, client *host.Client, store *state.Store, job probeJob, now time.Time, sampleCapacity int, roundID string) ([]antigravity.ProbeResult, error) {
+	return probeAndRecordWithWatermarks(ctx, client, store, job, now, sampleCapacity, roundID, nil)
+}
+
+func probeAndRecordWithWatermarks(
+	ctx context.Context,
+	client *host.Client,
+	store *state.Store,
+	job probeJob,
+	now time.Time,
+	sampleCapacity int,
+	roundID string,
+	watermarks map[string]state.UsageWatermark,
+) ([]antigravity.ProbeResult, error) {
 	results := executeAntigravityQuotaRequest(ctx, client, antigravityQuotaRequest{
 		AuthIndex:   job.credential.AuthIndex,
 		AccessToken: job.authMaterial.accessToken,
@@ -265,7 +278,14 @@ func probeAndRecord(ctx context.Context, client *host.Client, store *state.Store
 		if !ok {
 			continue
 		}
-		if err := recordAntigravityProbeResult(ctx, store, result, now, sampleCapacity, roundID); err != nil {
+		var wm *state.UsageWatermark
+		if watermarks != nil {
+			if captured, exists := watermarks[string(group)]; exists {
+				copyWM := captured
+				wm = &copyWM
+			}
+		}
+		if err := recordAntigravityProbeResult(ctx, store, result, now, sampleCapacity, roundID, wm); err != nil {
 			return nil, err
 		}
 		items = append(items, result)
@@ -273,7 +293,7 @@ func probeAndRecord(ctx context.Context, client *host.Client, store *state.Store
 	return items, nil
 }
 
-func recordAntigravityProbeResult(ctx context.Context, store *state.Store, result antigravity.ProbeResult, now time.Time, sampleCapacity int, roundID string) error {
+func recordAntigravityProbeResult(ctx context.Context, store *state.Store, result antigravity.ProbeResult, now time.Time, sampleCapacity int, roundID string, watermark *state.UsageWatermark) error {
 	switch {
 	case result.Status == antigravity.StatusUnavailable:
 		return store.MarkProbeUnavailable(ctx, state.ProbeUnavailable{
@@ -307,6 +327,7 @@ func recordAntigravityProbeResult(ctx context.Context, store *state.Store, resul
 		PlanType:             result.PlanType,
 		SampleCapacity:       sampleCapacity,
 		ProbeRoundID:         roundID,
+		UsageWatermark:       watermark,
 	})
 }
 

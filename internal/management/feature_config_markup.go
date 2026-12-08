@@ -15,7 +15,7 @@ const configMarkup = `
                         <div class="form-row">
                             <div class="form-label-box">
                                 <span class="form-title" data-i18n="cfgAutoApply">自适应配额校准</span>
-                                <span class="form-hint" data-i18n="cfgAutoApplyHint">根据历史请求量与频率自适应向 Google 发起配额探测：高频时在周期上限内必校准，低频自动延后，空闲时降为极低频保底探测</span>
+                                <span class="form-hint" data-i18n="cfgAutoApplyHint">根据历史请求量与频率自适应向 Google 发起配额探测：高频时在周期上限内必校准，低频自动延后，空闲完全跳过并在复工首单后按需校准</span>
                             </div>
                             <div class="form-input-group">
                                 <label class="toggle-label">
