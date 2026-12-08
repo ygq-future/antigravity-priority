@@ -194,7 +194,7 @@ const configMarkup = `
                                 <select id="cfgWarmupClaudeModelSelect" hidden></select>
                                 <div id="customWarmupClaudeModelSelect" class="custom-select-wrapper" style="min-width:210px;">
                                     <button type="button" class="custom-select-trigger" onclick="toggleCustomWarmupClaudeSelect(event)" aria-haspopup="listbox" aria-expanded="false">
-                                        <span id="customWarmupClaudeLabel">claude-sonnet-5-5-high</span>
+                                        <span id="customWarmupClaudeLabel">claude-sonnet-5-5</span>
                                         <span class="custom-select-arrow">
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"></path></svg>
                                         </span>

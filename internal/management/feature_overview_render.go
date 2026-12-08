@@ -1,15 +1,38 @@
 package management
 
-const templateScriptOverviewRender = `        function resolveModelPool(modelId) {
+const templateScriptOverviewRender = `        var stripModelThinkingSuffix = typeof stripModelThinkingSuffix === "function" ? stripModelThinkingSuffix : function(modelId) {
+            let s = String(modelId || "").trim();
+            if (!s) return "";
+            while (true) {
+                const prev = s;
+                s = s.replace(/\([^)]*\)$/, "").trim();
+                s = s.replace(/-(?:thinking|minimal|xhigh|high|medium|low|max|none)$/i, "").trim();
+                if (!s) return prev;
+                if (s === prev) break;
+            }
+            return s;
+        };
+
+        function resolveModelPool(modelId) {
             if (!modelId) return "gemini";
+            const targetRaw = String(modelId).trim();
+            const targetBase = stripModelThinkingSuffix(targetRaw);
             const catalog = (typeof latestSnapshot !== "undefined" && latestSnapshot && Array.isArray(latestSnapshot.models))
                 ? latestSnapshot.models
                 : ((typeof window !== "undefined" && Array.isArray(window.cpaAvailableModels)) ? window.cpaAvailableModels : null);
             if (catalog) {
                 for (let i = 0; i < catalog.length; i++) {
                     const m = catalog[i];
-                    if (m && m.id === modelId && m.quota_pool) {
+                    if (m && m.id === targetRaw && m.quota_pool) {
                         return m.quota_pool;
+                    }
+                }
+                if (targetBase) {
+                    for (let i = 0; i < catalog.length; i++) {
+                        const m = catalog[i];
+                        if (m && m.quota_pool && stripModelThinkingSuffix(m.id) === targetBase) {
+                            return m.quota_pool;
+                        }
                     }
                 }
             }
@@ -18,12 +41,19 @@ const templateScriptOverviewRender = `        function resolveModelPool(modelId)
                 if (menu && typeof menu.querySelectorAll === "function") {
                     const opts = menu.querySelectorAll(".custom-select-option");
                     for (let i = 0; i < opts.length; i++) {
-                        if (opts[i] && typeof opts[i].getAttribute === "function" && opts[i].getAttribute("data-value") === modelId) {
-                            const poolAttr = opts[i].getAttribute("data-pool");
-                            if (poolAttr) return poolAttr;
+                        if (opts[i] && typeof opts[i].getAttribute === "function") {
+                            const val = opts[i].getAttribute("data-value");
+                            if (val === targetRaw || (targetBase && stripModelThinkingSuffix(val) === targetBase)) {
+                                const poolAttr = opts[i].getAttribute("data-pool");
+                                if (poolAttr) return poolAttr;
+                            }
                         }
                     }
                 }
+            }
+            const lower = (targetBase || targetRaw).toLowerCase();
+            if (/(claude|opus|sonnet|haiku|fable|gpt|\bo1\b|\bo3\b|\bo4\b|openai)/.test(lower)) {
+                return "claude_gpt";
             }
             return "gemini";
         }
@@ -63,8 +93,12 @@ const templateScriptOverviewRender = `        function resolveModelPool(modelId)
             }
             if (item && Array.isArray(item.supported_models) && item.supported_models.length > 0) {
                 const needle = String(selectedModel || "").toLowerCase().trim();
+                const baseNeedle = stripModelThinkingSuffix(needle);
+                const isAggregatedBase = Boolean(baseNeedle) && baseNeedle === needle;
                 const found = item.supported_models.some(function(m) {
-                    return String(m || "").toLowerCase().trim() === needle;
+                    const candidate = String(m || "").toLowerCase().trim();
+                    if (candidate === needle) return true;
+                    return isAggregatedBase && stripModelThinkingSuffix(candidate) === needle;
                 });
                 if (!found) {
                     return { eligible: false, reason: "unsupported_model" };
@@ -181,7 +215,7 @@ const templateScriptOverviewRender = `        function resolveModelPool(modelId)
             if (!container || !latestSnapshot) return;
 
             const modelInput = document.getElementById("modelSelect");
-            const selectedModel = (modelInput && modelInput.value) || "gemini-3.8-flash-high";
+            const selectedModel = (modelInput && modelInput.value) || "gemini-3.8-flash";
             const pool = resolveModelPool(selectedModel);
 
             const groups = (latestSnapshot && latestSnapshot.groups) || {};

@@ -332,6 +332,9 @@ func NormalizeExcludedModels(models []string) []string {
 }
 
 // IsModelExcluded reports whether model matches an entry in excludedModels.
+// An unsuffixed base entry (e.g. "gemini-4-neon") excludes all thinking-level
+// variants of that model (e.g. "gemini-4-neon-high"), whereas an explicitly
+// suffixed entry matches only itself.
 func IsModelExcluded(excludedModels []string, model string) bool {
 	if len(excludedModels) == 0 {
 		return false
@@ -340,8 +343,16 @@ func IsModelExcluded(excludedModels []string, model string) bool {
 	if target == "" {
 		return false
 	}
+	targetBase := StripModelThinkingSuffix(target)
 	for _, m := range excludedModels {
-		if strings.ToLower(strings.TrimSpace(m)) == target {
+		entry := strings.ToLower(strings.TrimSpace(m))
+		if entry == "" {
+			continue
+		}
+		if entry == target {
+			return true
+		}
+		if entry == StripModelThinkingSuffix(entry) && targetBase == entry {
 			return true
 		}
 	}

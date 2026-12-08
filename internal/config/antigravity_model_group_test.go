@@ -42,3 +42,29 @@ func TestClassifyModelQuotaPool(t *testing.T) {
 		}
 	}
 }
+
+func TestStripModelThinkingSuffix(t *testing.T) {
+	tests := []struct {
+		input string
+		want  string
+	}{
+		{"gemini-4-hydrogen-high", "gemini-4-hydrogen"},
+		{"gemini-4-hydrogen-low", "gemini-4-hydrogen"},
+		{"gemini-4-hydrogen-medium", "gemini-4-hydrogen"},
+		{"gemini-4-hydrogen-xhigh", "gemini-4-hydrogen"},
+		{"gemini-4-neon-XHIGH", "gemini-4-neon"},
+		{"gemini-3.5-flash-lite", "gemini-3.5-flash-lite"},
+		{"gemini-3.1-flash-image", "gemini-3.1-flash-image"},
+		{"claude-opus-4-6-thinking", "claude-opus-4-6"},
+		{"claude-opus-4-6-thinking(32768)", "claude-opus-4-6"},
+		{"claude-sonnet-5-5-high(16384)", "claude-sonnet-5-5"},
+		{"gpt-oss-120b-medium", "gpt-oss-120b"},
+		{"claude-opus-5-5-custom", "claude-opus-5-5-custom"},
+		{"  ", ""},
+	}
+	for _, tt := range tests {
+		if got := config.StripModelThinkingSuffix(tt.input); got != tt.want {
+			t.Errorf("StripModelThinkingSuffix(%q) = %q, want %q", tt.input, got, tt.want)
+		}
+	}
+}

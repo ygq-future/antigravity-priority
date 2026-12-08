@@ -56,3 +56,41 @@ func ClassifyModelQuotaPool(model string) AntigravityModelGroup {
 	}
 	return AntigravityModelGroupGemini
 }
+
+// StripModelThinkingSuffix strips trailing thinking/reasoning effort suffixes
+// (such as -low, -medium, -high, -xhigh, -minimal, -max, -none, -thinking, or
+// parenthesized budgets like (16384)) to yield the base model identifier.
+func StripModelThinkingSuffix(model string) string {
+	trimmed := strings.TrimSpace(model)
+	if trimmed == "" {
+		return ""
+	}
+	for {
+		prev := trimmed
+		if strings.HasSuffix(trimmed, ")") {
+			if idx := strings.LastIndex(trimmed, "("); idx > 0 {
+				trimmed = strings.TrimSpace(trimmed[:idx])
+			}
+		}
+		lower := strings.ToLower(trimmed)
+		for _, suffix := range []string{
+			"-thinking",
+			"-minimal",
+			"-xhigh",
+			"-medium",
+			"-high",
+			"-low",
+			"-max",
+			"-none",
+		} {
+			if strings.HasSuffix(lower, suffix) && len(trimmed) > len(suffix) {
+				trimmed = strings.TrimSpace(trimmed[:len(trimmed)-len(suffix)])
+				break
+			}
+		}
+		if trimmed == prev {
+			break
+		}
+	}
+	return trimmed
+}

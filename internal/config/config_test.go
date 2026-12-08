@@ -509,6 +509,12 @@ func TestExcludedModelsConfig(t *testing.T) {
 	if config.IsModelExcluded(want, "gemini-3.8-flash-high") {
 		t.Fatal("expected non-excluded model to return false")
 	}
+	if !config.IsModelExcluded([]string{"gemini-4-neon"}, "gemini-4-neon-xhigh") {
+		t.Fatal("expected pure excluded model to match thinking-suffixed variant")
+	}
+	if config.IsModelExcluded([]string{"gemini-4-neon-high"}, "gemini-4-neon-low") {
+		t.Fatal("expected explicitly suffixed exclusion not to match sibling thinking variant")
+	}
 
 	dyn := config.Default().Dynamic()
 	dyn.ExcludedModels = []string{"  "}

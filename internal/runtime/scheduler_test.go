@@ -1222,3 +1222,82 @@ func TestScheduler_ExcludedModels_BypassAntigravityAndRouteOther(t *testing.T) {
 		t.Fatalf("expected ag-healthy after restore, got %+v", afterRestore)
 	}
 }
+
+func TestScheduler_ExcludedPureModelMatchesThinkingVariants(t *testing.T) {
+	ctx := context.Background()
+	cachePath := filepath.Join(t.TempDir(), "cache.json")
+	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
+	clock := &testClock{now: now}
+
+	mock := newMockHost()
+	mock.files = []host.AuthFile{
+		{Name: "ag-healthy", AuthIndex: "idx-ag", Provider: "antigravity", Status: "active", Priority: 999},
+	}
+
+	store, err := state.Load(ctx, cachePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rem90 := int64(90)
+	shortReset := now.Add(4 * time.Hour)
+	longReset := now.Add(120 * time.Hour)
+	if err := store.MarkProbeSuccess(ctx, state.ProbeSuccess{
+		AuthIndex: "idx-ag", Provider: core.ProviderAntigravity, ModelGroup: "gemini",
+		ObservedAt: now, ShortWindowResetAt: shortReset, ShortWindowRemaining: &rem90,
+		LongWindowResetAt: longReset, LongWindowRemaining: &rem90,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveAtomic(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	r := runtime.New(runtime.Options{Host: mock, Clock: clock, StateCachePath: cachePath})
+	if _, err := r.Register(ctx, runtime.RegisterRequest{ConfigYAML: "enabled: true\nstate_cache_path: " + filepath.ToSlash(cachePath) + "\n"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.SyncHost(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	// Seed a legacy suffixed exclusion first and ensure excluding the pure ID supersedes it.
+	if _, err := r.SetModelExcluded(ctx, "gemini-4-neon-high", true); err != nil {
+		t.Fatal(err)
+	}
+	updated, err := r.SetModelExcluded(ctx, "gemini-4-neon", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(updated) != 1 || updated[0] != "gemini-4-neon" {
+		t.Fatalf("expected pure model exclusion to replace suffixed variant, got %v", updated)
+	}
+
+	candidates := []runtime.SchedulerAuthCandidate{
+		{ID: "ag-healthy", Provider: "antigravity", Priority: 999},
+	}
+	for _, variant := range []string{"gemini-4-neon", "gemini-4-neon-low", "gemini-4-neon-medium", "gemini-4-neon-high", "gemini-4-neon-xhigh"} {
+		pick := pickSchedulerAuthForModel(t, ctx, r, variant, candidates)
+		if pick.Handled || len(pick.ExcludeCandidates) != 1 || pick.ExcludeCandidates[0] != "ag-healthy" {
+			t.Fatalf("expected variant %q to be excluded from Antigravity, got %+v", variant, pick)
+		}
+	}
+
+	// Sibling model stays routable.
+	sibling := pickSchedulerAuthForModel(t, ctx, r, "gemini-4-hydrogen-high", candidates)
+	if !sibling.Handled || sibling.AuthID != "ag-healthy" {
+		t.Fatalf("expected sibling model to remain routable, got %+v", sibling)
+	}
+
+	// Restoring the pure model clears exclusion across all variants.
+	restored, err := r.SetModelExcluded(ctx, "gemini-4-neon", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(restored) != 0 {
+		t.Fatalf("expected empty exclusion list after restore, got %v", restored)
+	}
+	afterRestore := pickSchedulerAuthForModel(t, ctx, r, "gemini-4-neon-xhigh", candidates)
+	if !afterRestore.Handled || afterRestore.AuthID != "ag-healthy" {
+		t.Fatalf("expected variant to be routable after restoring pure model, got %+v", afterRestore)
+	}
+}

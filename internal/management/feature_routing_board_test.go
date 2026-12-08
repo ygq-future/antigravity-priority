@@ -32,13 +32,13 @@ func TestModelSelector_MarkupAndBuiltInCatalog(t *testing.T) {
 		t.Fatal("customModelSelectMenu must render poolClaudeGPT header")
 	}
 
-	// 3. Verify representative built-in models from all three pools are rendered with badges
+	// 3. Verify representative built-in models from all pools are rendered as pure model IDs
 	expectedModels := []string{
-		"gemini-3.8-flash-high",
+		"gemini-3.8-flash",
 		"gemini-3-flash",
-		"claude-sonnet-5-5-high",
-		"claude-opus-5-5-high",
-		"gpt-oss-120b-medium",
+		"claude-sonnet-5-5",
+		"claude-opus-5-5",
+		"gpt-oss-120b",
 	}
 	for _, m := range expectedModels {
 		if !strings.Contains(StatusHTML, m) {
@@ -394,9 +394,9 @@ const sampleSnapshot = {
 latestSnapshot = sampleSnapshot;
 
 (function() {
-    // === SCENARIO 1: Select gemini-3.8-flash-high ===
+    // === SCENARIO 1: Select gemini-3.8-flash-high (normalizes to pure ID gemini-3.8-flash) ===
     selectModel("gemini-3.8-flash-high");
-    if (elements.modelSelect.value !== "gemini-3.8-flash-high") {
+    if (elements.modelSelect.value !== "gemini-3.8-flash") {
         throw new Error("selectModel failed to set modelSelect value");
     }
 
@@ -963,22 +963,21 @@ function element(initial) {
 
 function makeStaticOptions() {
     return [
-        element({ attributes: { "data-value": "gemini-3.8-flash-high", "data-pool": "gemini", "aria-selected": "true" }, classList: Object.assign(makeClassList(), { classes: ["selected"] }) }),
-        element({ attributes: { "data-value": "gemini-4-argon-high", "data-pool": "argon", "aria-selected": "false" } }),
-        element({ attributes: { "data-value": "claude-sonnet-5-5-high", "data-pool": "claude_gpt", "aria-selected": "false" } })
+        element({ attributes: { "data-value": "gemini-3.8-flash", "data-pool": "gemini", "aria-selected": "true" }, classList: Object.assign(makeClassList(), { classes: ["selected"] }) }),
+        element({ attributes: { "data-value": "gemini-4-argon", "data-pool": "argon", "aria-selected": "false" } }),
+        element({ attributes: { "data-value": "claude-sonnet-5-5", "data-pool": "claude_gpt", "aria-selected": "false" } })
     ];
 }
 
 let staticOptions = makeStaticOptions();
 const elements = {
     toastRoot: element(),
-    modelSelect: element({ value: "gemini-3.8-flash-high" }),
+    modelSelect: element({ value: "gemini-3.8-flash" }),
     customModelSelect: element(),
     customModelSelectMenu: element({ hidden: true }),
     customModelSelectBadge: element(),
-    customModelSelectLabel: element({ textContent: "gemini-3.8-flash-high" }),
+    customModelSelectLabel: element({ textContent: "gemini-3.8-flash" }),
     customModelExcludedPill: element({ hidden: true }),
-    valLastAudit: element(),
     valNextProbe: element(),
     valTotalCreds: element(),
     valTotalDesc: element(),
@@ -1032,34 +1031,34 @@ latestSnapshot = {
     }
 };
 
-// 1. Selecting a model persists to localStorage and updates trigger + options
+// 1. Selecting a model persists pure ID to localStorage and updates trigger + options
 selectModel("claude-sonnet-5-5-high", { stopPropagation: function() {} });
-assertEqual(storage.getItem(MODEL_SELECT_STORAGE_KEY), "claude-sonnet-5-5-high", "persisted model");
-assertEqual(elements.modelSelect.value, "claude-sonnet-5-5-high", "hidden input after select");
-assertEqual(elements.customModelSelectLabel.textContent, "claude-sonnet-5-5-high", "label after select");
+assertEqual(storage.getItem(MODEL_SELECT_STORAGE_KEY), "claude-sonnet-5-5", "persisted model");
+assertEqual(elements.modelSelect.value, "claude-sonnet-5-5", "hidden input after select");
+assertEqual(elements.customModelSelectLabel.textContent, "claude-sonnet-5-5", "label after select");
 assertEqual(elements.customModelSelectBadge.textContent, "Claude/GPT", "badge after select");
 assertEqual(staticOptions[2].classList.contains("selected"), true, "selected option class");
 assertEqual(staticOptions[0].classList.contains("selected"), false, "previous option unselected");
 
 // 2. Simulate page reload: reset DOM to static HTML defaults and restore from localStorage
-elements.modelSelect.value = "gemini-3.8-flash-high";
-elements.customModelSelectLabel.textContent = "gemini-3.8-flash-high";
+elements.modelSelect.value = "gemini-3.8-flash";
+elements.customModelSelectLabel.textContent = "gemini-3.8-flash";
 elements.customModelSelectBadge.textContent = "Gemini";
 staticOptions = makeStaticOptions();
 window.cpaAvailableModels = undefined;
 
 restoreSavedModelSelection();
-assertEqual(elements.modelSelect.value, "claude-sonnet-5-5-high", "restored model input on boot");
-assertEqual(elements.customModelSelectLabel.textContent, "claude-sonnet-5-5-high", "restored label on boot");
+assertEqual(elements.modelSelect.value, "claude-sonnet-5-5", "restored model input on boot");
+assertEqual(elements.customModelSelectLabel.textContent, "claude-sonnet-5-5", "restored label on boot");
 assertEqual(elements.customModelSelectBadge.textContent, "Claude/GPT", "restored badge on boot");
 assertEqual(staticOptions[2].classList.contains("selected"), true, "restored selected class on boot");
 assertEqual(staticOptions[2].getAttribute("aria-selected"), "true", "restored aria-selected on boot");
 
 // Snapshot menu rebuild preserves restored selection
 updateModelDropdownFromSnapshot(snapshotModels);
-assertEqual(elements.modelSelect.value, "claude-sonnet-5-5-high", "kept model after snapshot update");
-if (elements.customModelSelectMenu.innerHTML.indexOf('data-value="claude-sonnet-5-5-high"') < 0 ||
-    elements.customModelSelectMenu.innerHTML.indexOf('custom-select-option selected" data-value="claude-sonnet-5-5-high"') < 0) {
+assertEqual(elements.modelSelect.value, "claude-sonnet-5-5", "kept model after snapshot update");
+if (elements.customModelSelectMenu.innerHTML.indexOf('data-value="claude-sonnet-5-5"') < 0 ||
+    elements.customModelSelectMenu.innerHTML.indexOf('custom-select-option selected" data-value="claude-sonnet-5-5"') < 0) {
     throw new Error("snapshot menu must mark saved model selected, got: " + elements.customModelSelectMenu.innerHTML);
 }
 renderDashboard();
@@ -1069,7 +1068,7 @@ if (elements.credentialsContainer.innerHTML.indexOf("c***@example.com") < 0) {
 
 // 3. Dynamic snapshot-only model persists across reload and resolves pool once snapshot arrives
 selectModel("claude-opus-5-5-custom", { stopPropagation: function() {} });
-elements.modelSelect.value = "gemini-3.8-flash-high";
+elements.modelSelect.value = "gemini-3.8-flash";
 window.cpaAvailableModels = undefined;
 restoreSavedModelSelection();
 assertEqual(elements.modelSelect.value, "claude-opus-5-5-custom", "restored snapshot-only model");
@@ -1079,14 +1078,257 @@ assertEqual(elements.customModelSelectBadge.textContent, "Claude/GPT", "resolved
 
 // 4. Obsolete model in localStorage falls back cleanly to default model present in snapshot
 storage.setItem(MODEL_SELECT_STORAGE_KEY, "removed-legacy-model");
-elements.modelSelect.value = "gemini-3.8-flash-high";
+elements.modelSelect.value = "gemini-3.8-flash";
 restoreSavedModelSelection();
 updateModelDropdownFromSnapshot(snapshotModels);
-assertEqual(elements.modelSelect.value, "gemini-3.8-flash-high", "fallback to default model");
-assertEqual(storage.getItem(MODEL_SELECT_STORAGE_KEY), "gemini-3.8-flash-high", "stale storage overwritten by fallback");
+assertEqual(elements.modelSelect.value, "gemini-3.8-flash", "fallback to default model");
+assertEqual(storage.getItem(MODEL_SELECT_STORAGE_KEY), "gemini-3.8-flash", "stale storage overwritten by fallback");
 assertEqual(elements.customModelSelectBadge.textContent, "Gemini", "fallback badge");
 `
 	runNodeFixture(t, node, "model-selector-persistence.js", harness)
+}
+
+func TestModelSelector_AggregatesThinkingSuffixes_NodeHarness(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not available; thinking suffix aggregation is checked in the Node-enabled verification environment")
+	}
+
+	harness := `
+const storage = {
+    items: { agp_selected_model: "gemini-4-neon-medium" },
+    getItem: function(key) {
+        return Object.prototype.hasOwnProperty.call(this.items, key) ? this.items[key] : null;
+    },
+    setItem: function(key, value) { this.items[key] = String(value); }
+};
+const localStorage = storage;
+let currentLang = "zh-CN";
+let isAuthBlocked = false;
+let dynamicConfig = {
+    excluded_models: [],
+    warmup: { gemini_model: "gemini-4-neon-medium", claude_model: "claude-sonnet-5-5-high" }
+};
+let latestDiagnostics = null;
+let scheduleConfig = null;
+const EXCLUDED_MODELS_PATH = "/v0/management/plugins/antigravity-priority/excluded-models";
+
+function makeClassList() {
+    return {
+        classes: [],
+        add: function(c) { if (this.classes.indexOf(c) < 0) this.classes.push(c); },
+        remove: function(c) { this.classes = this.classes.filter(function(x) { return x !== c; }); },
+        contains: function(c) { return this.classes.indexOf(c) >= 0; },
+        toggle: function(c, force) {
+            if (force === undefined) force = !this.contains(c);
+            if (force) this.add(c); else this.remove(c);
+        }
+    };
+}
+
+function element(initial) {
+    var el = Object.assign({
+        hidden: false,
+        disabled: false,
+        value: "",
+        selectedIndex: 0,
+        options: [],
+        textContent: "",
+        _innerHTML: "",
+        children: [],
+        attributes: {},
+        style: {},
+        classList: makeClassList(),
+        appendChild: function(child) {
+            this.children.push(child);
+            if (child && child.innerHTML) this._innerHTML += child.innerHTML;
+        },
+        setAttribute: function(k, v) { this.attributes[k] = String(v); },
+        getAttribute: function(k) {
+            return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null;
+        },
+        querySelector: function() { return null; },
+        querySelectorAll: function() { return []; }
+    }, initial || {});
+    Object.defineProperty(el, "innerHTML", {
+        get: function() { return this._innerHTML; },
+        set: function(val) {
+            this._innerHTML = val;
+            if (val === "") { this.children = []; }
+        }
+    });
+    return el;
+}
+
+const selectElements = {
+    cfgWarmupGeminiModelSelect: element({ value: "gemini-4-neon-medium" }),
+    cfgWarmupClaudeModelSelect: element({ value: "claude-sonnet-5-5-high" })
+};
+function syncSelectOptions(selEl) {
+    const opts = [];
+    const re = /<option value="([^"]+)"([^>]*)>([^<]+)<\/option>/g;
+    let m;
+    while ((m = re.exec(selEl.innerHTML)) !== null) {
+        opts.push({ value: m[1], text: m[3], selected: m[2].indexOf("selected") >= 0 });
+    }
+    selEl.options = opts;
+    let idx = opts.findIndex(o => o.value === selEl.value);
+    if (idx < 0) idx = opts.findIndex(o => o.selected);
+    selEl.selectedIndex = idx;
+}
+
+const elements = {
+    toastRoot: element(),
+    modelSelect: element({ value: "gemini-3.8-flash" }),
+    customModelSelect: element(),
+    customModelSelectMenu: element({ hidden: false }),
+    customModelSelectBadge: element(),
+    customModelSelectLabel: element(),
+    customModelExcludedPill: element({ hidden: true }),
+    cfgWarmupGeminiModelSelect: selectElements.cfgWarmupGeminiModelSelect,
+    customWarmupGeminiMenu: element({ hidden: true }),
+    customWarmupGeminiLabel: element(),
+    cfgWarmupClaudeModelSelect: selectElements.cfgWarmupClaudeModelSelect,
+    customWarmupClaudeMenu: element({ hidden: true }),
+    customWarmupClaudeLabel: element(),
+    valLastAudit: element(),
+    valNextProbe: element(),
+    valTotalCreds: element(),
+    valTotalDesc: element(),
+    valBoosted: element(),
+    valDepleted: element(),
+    credentialsContainer: element()
+};
+elements.credentialsContainer.querySelectorAll = function(sel) {
+    return sel === ".cred-card" ? this.children : [];
+};
+
+const document = {
+    getElementById: function(id) { return elements[id] || null; },
+    createElement: function(tag) { return element({ tagName: tag }); },
+    querySelectorAll: function() { return []; },
+    addEventListener: function() {}
+};
+const window = { addEventListener: function() {}, innerHeight: 800 };
+function showToast() {}
+function escapeHTML(str) { return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+` + featureOverviewTranslations + `
+function t(key) {
+    return (OVERVIEW_ZH["zh-CN"] && OVERVIEW_ZH["zh-CN"][key]) || key;
+}
+` + templateScriptAccountDisplay + templateScriptOverviewActionsCore + templateScriptOverviewRender + templateScriptOverviewReset + templateScriptControls + templateScriptProbeSchedule + `
+const origPopulateWarmup = populateWarmupModelDropdowns;
+populateWarmupModelDropdowns = function(models) {
+    origPopulateWarmup(models);
+    syncSelectOptions(elements.cfgWarmupGeminiModelSelect);
+    syncSelectOptions(elements.cfgWarmupClaudeModelSelect);
+    updateCustomWarmupGeminiDisplay();
+    updateCustomWarmupClaudeDisplay();
+};
+
+const rawModels = [
+    { id: "gemini-3.1-flash-image", display_name: "gemini-3.1-flash-image", quota_pool: "gemini" },
+    { id: "gemini-3.5-flash-lite", display_name: "gemini-3.5-flash-lite", quota_pool: "gemini" },
+    { id: "gemini-4-hydrogen-high", display_name: "gemini-4-hydrogen-high", quota_pool: "gemini" },
+    { id: "gemini-4-hydrogen-low", display_name: "gemini-4-hydrogen-low", quota_pool: "gemini" },
+    { id: "gemini-4-hydrogen-medium", display_name: "gemini-4-hydrogen-medium", quota_pool: "gemini" },
+    { id: "gemini-4-hydrogen-xhigh", display_name: "gemini-4-hydrogen-xhigh", quota_pool: "gemini" },
+    { id: "gemini-4-neon-high", display_name: "gemini-4-neon-high", quota_pool: "gemini" },
+    { id: "gemini-4-neon-low", display_name: "gemini-4-neon-low", quota_pool: "gemini" },
+    { id: "gemini-4-neon-medium", display_name: "gemini-4-neon-medium", quota_pool: "gemini" },
+    { id: "gemini-4-neon-xhigh", display_name: "gemini-4-neon-xhigh", quota_pool: "gemini" },
+    { id: "claude-sonnet-5-5-high", display_name: "claude-sonnet-5-5-high", quota_pool: "claude_gpt" },
+    { id: "claude-opus-4-6-thinking", display_name: "claude-opus-4-6-thinking", quota_pool: "claude_gpt" },
+    { id: "gpt-oss-120b-medium", display_name: "gpt-oss-120b-medium", quota_pool: "claude_gpt" }
+];
+
+latestSnapshot = {
+    models: rawModels,
+    groups: {
+        gemini: {
+            items: [
+                {
+                    auth_index: "auth-neon",
+                    email: "neon@example.com",
+                    routing_status: "active",
+                    pool_eligible: true,
+                    supported_models: ["gemini-4-neon-high", "gemini-4-neon-low"],
+                    target: { priority: 100, disabled: false },
+                    host: { priority: 100, disabled: false }
+                },
+                {
+                    auth_index: "auth-lite",
+                    email: "lite@example.com",
+                    routing_status: "active",
+                    pool_eligible: true,
+                    supported_models: ["gemini-3.5-flash-lite"],
+                    target: { priority: 90, disabled: false },
+                    host: { priority: 90, disabled: false }
+                }
+            ]
+        }
+    }
+};
+
+restoreSavedModelSelection();
+updateModelDropdownFromSnapshot(rawModels);
+
+const menuHTML = elements.customModelSelectMenu.innerHTML;
+const optionNames = [];
+const nameRe = /class="model-option-name">([^<]+)<\/span>/g;
+let match;
+while ((match = nameRe.exec(menuHTML)) !== null) {
+    optionNames.push(match[1]);
+}
+const expectedOptions = [
+    "gemini-3.1-flash-image",
+    "gemini-3.5-flash-lite",
+    "gemini-4-hydrogen",
+    "gemini-4-neon",
+    "claude-sonnet-5-5",
+    "claude-opus-4-6",
+    "gpt-oss-120b"
+];
+if (JSON.stringify(optionNames) !== JSON.stringify(expectedOptions)) {
+    throw new Error("aggregated options mismatch: got " + JSON.stringify(optionNames) + ", want " + JSON.stringify(expectedOptions));
+}
+if (elements.modelSelect.value !== "gemini-4-neon" || elements.customModelSelectLabel.textContent !== "gemini-4-neon") {
+    throw new Error("saved suffixed selection must migrate to pure model ID gemini-4-neon, got value=" + elements.modelSelect.value + " label=" + elements.customModelSelectLabel.textContent);
+}
+if (storage.getItem("agp_selected_model") !== "gemini-4-neon") {
+    throw new Error("localStorage must be migrated to pure model ID, got " + storage.getItem("agp_selected_model"));
+}
+
+// Verify credential eligibility matches suffixed supported_models against pure selected model
+renderDashboard();
+if (elements.valTotalDesc.textContent.indexOf("1") < 0) {
+    throw new Error("expected 1 active credential supporting gemini-4-neon variants, got " + elements.valTotalDesc.textContent);
+}
+if (elements.credentialsContainer.children[0].innerHTML.indexOf("n***n@example.com") < 0) {
+    throw new Error("neon credential must rank as active");
+}
+if (elements.credentialsContainer.children[1].innerHTML.indexOf("不支持该模型") < 0) {
+    throw new Error("lite-only credential must be marked unsupported for gemini-4-neon");
+}
+
+// Verify warmup dropdowns aggregate display names while retaining raw model IDs as values
+if (elements.customWarmupGeminiLabel.textContent !== "gemini-4-neon" || elements.cfgWarmupGeminiModelSelect.value !== "gemini-4-neon-medium") {
+    throw new Error("warmup gemini dropdown mismatch: label=" + elements.customWarmupGeminiLabel.textContent + " value=" + elements.cfgWarmupGeminiModelSelect.value);
+}
+if (elements.customWarmupClaudeLabel.textContent !== "claude-sonnet-5-5" || elements.cfgWarmupClaudeModelSelect.value !== "claude-sonnet-5-5-high") {
+    throw new Error("warmup claude dropdown mismatch: label=" + elements.customWarmupClaudeLabel.textContent + " value=" + elements.cfgWarmupClaudeModelSelect.value);
+}
+if ((elements.customWarmupGeminiMenu.innerHTML.match(/custom-select-option/g) || []).length !== 4) {
+    throw new Error("warmup gemini menu must aggregate into 4 pure models, got: " + elements.customWarmupGeminiMenu.innerHTML);
+}
+
+// Verify pure exclusion matches suffixed variants
+dynamicConfig.excluded_models = ["gemini-4-neon"];
+if (!isModelExcluded("gemini-4-neon") || !isModelExcluded("gemini-4-neon-xhigh")) {
+    throw new Error("excluding pure model ID must match both pure and suffixed variants");
+}
+`
+	runNodeFixture(t, node, "model-thinking-aggregation.js", harness)
 }
 
 func TestRenderDashboard_EstimatedBurnTagFormatting_NodeHarness(t *testing.T) {

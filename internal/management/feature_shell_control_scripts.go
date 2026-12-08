@@ -63,8 +63,20 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
 
         // Custom Select: Model Selector Dropdown
         const MODEL_SELECT_STORAGE_KEY = "agp_selected_model";
-        const DEFAULT_SELECTED_MODEL = "gemini-3.8-flash-high";
+        const DEFAULT_SELECTED_MODEL = "gemini-3.8-flash";
 
+        var stripModelThinkingSuffix = typeof stripModelThinkingSuffix === "function" ? stripModelThinkingSuffix : function(modelId) {
+            let s = String(modelId || "").trim();
+            if (!s) return "";
+            while (true) {
+                const prev = s;
+                s = s.replace(/\([^)]*\)$/, "").trim();
+                s = s.replace(/-(?:thinking|minimal|xhigh|high|medium|low|max|none)$/i, "").trim();
+                if (!s) return prev;
+                if (s === prev) break;
+            }
+            return s;
+        };
         function getSavedSelectedModel() {
             try {
                 if (typeof localStorage !== "undefined") {
@@ -88,7 +100,8 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
         }
 
         function applySelectedModelToDom(modelId) {
-            const clean = String(modelId || "").trim() || DEFAULT_SELECTED_MODEL;
+            const raw = String(modelId || "").trim();
+            const clean = (raw ? (stripModelThinkingSuffix(raw) || raw) : "") || DEFAULT_SELECTED_MODEL;
             const modelInput = document.getElementById("modelSelect");
             if (modelInput) modelInput.value = clean;
 
@@ -136,7 +149,16 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
             if (!target || typeof dynamicConfig === "undefined" || !dynamicConfig || !Array.isArray(dynamicConfig.excluded_models)) {
                 return false;
             }
-            return dynamicConfig.excluded_models.some(m => normalizeModelKey(m) === target);
+            const targetBase = normalizeModelKey(stripModelThinkingSuffix(target));
+            const isPureTarget = Boolean(targetBase) && targetBase === target;
+            return dynamicConfig.excluded_models.some(m => {
+                const entry = normalizeModelKey(m);
+                if (!entry) return false;
+                if (entry === target) return true;
+                const entryBase = normalizeModelKey(stripModelThinkingSuffix(entry));
+                if (isPureTarget) return entryBase === target;
+                return entryBase === entry && targetBase === entry;
+            });
         }
 
         function buildModelExcludeButtonHTML(modelId, excluded) {
@@ -232,6 +254,33 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
             }
         }
 
+        function aggregateModelCatalog(models) {
+            if (!Array.isArray(models) || models.length === 0) return [];
+            const groups = [];
+            const byKey = Object.create(null);
+            models.forEach(m => {
+                const rawId = String((m && m.id) || "").trim();
+                if (!rawId) return;
+                const baseId = stripModelThinkingSuffix(rawId) || rawId;
+                const pool = (m && m.quota_pool) || (typeof resolveModelPool === "function" ? resolveModelPool(rawId) : "gemini");
+                const key = pool + "::" + normalizeModelKey(baseId);
+                let entry = byKey[key];
+                if (!entry) {
+                    entry = {
+                        id: baseId,
+                        quota_pool: pool,
+                        variants: []
+                    };
+                    byKey[key] = entry;
+                    groups.push(entry);
+                }
+                if (entry.variants.indexOf(rawId) < 0) {
+                    entry.variants.push(rawId);
+                }
+            });
+            return groups;
+        }
+
         function updateModelDropdownFromSnapshot(models) {
             if (!Array.isArray(models) || models.length === 0) return;
             window.cpaAvailableModels = models;
@@ -239,9 +288,12 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
             const menu = document.getElementById("customModelSelectMenu");
             if (!menu) return;
 
+            const aggregatedModels = aggregateModelCatalog(models);
+            if (aggregatedModels.length === 0) return;
+
             const geminiModels = [];
             const claudeModels = [];
-            models.forEach(m => {
+            aggregatedModels.forEach(m => {
                 const p = m.quota_pool || resolveModelPool(m.id);
                 if (p === "claude_gpt") claudeModels.push(m);
                 else geminiModels.push(m);
@@ -249,14 +301,15 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
 
             const modelInput = document.getElementById("modelSelect");
             const savedModel = getSavedSelectedModel();
-            let currentModel = savedModel || (modelInput && modelInput.value) || DEFAULT_SELECTED_MODEL;
-            if (!models.some(m => m && m.id === currentModel)) {
-                currentModel = models.some(m => m && m.id === DEFAULT_SELECTED_MODEL)
+            const rawCurrent = savedModel || (modelInput && modelInput.value) || DEFAULT_SELECTED_MODEL;
+            let currentModel = stripModelThinkingSuffix(rawCurrent) || rawCurrent;
+            if (!aggregatedModels.some(m => m && m.id === currentModel)) {
+                currentModel = aggregatedModels.some(m => m && m.id === DEFAULT_SELECTED_MODEL)
                     ? DEFAULT_SELECTED_MODEL
-                    : models[0].id;
-                if (savedModel) {
-                    saveSelectedModel(currentModel);
-                }
+                    : aggregatedModels[0].id;
+            }
+            if (savedModel && savedModel !== currentModel) {
+                saveSelectedModel(currentModel);
             }
             if (modelInput) modelInput.value = currentModel;
             let html = "";
@@ -269,7 +322,7 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
                     const isExcluded = isModelExcluded(m.id);
                     html += "<div class=\"custom-select-option" + (isSelected ? " selected" : "") + (isExcluded ? " is-excluded" : "") + "\" data-value=\"" + escapeHTML(m.id) + "\" data-pool=\"" + escapeHTML(m.quota_pool || "") + "\" onclick=\"selectModel('" + escapeHTML(m.id) + "', event)\" role=\"option\" aria-selected=\"" + isSelected + "\">" +
                         "<span class=\"model-pool-badge " + poolClass + "\">" + escapeHTML(poolBadgeText) + "</span>" +
-                        "<span class=\"model-option-name\">" + escapeHTML(m.display_name || m.id) + "</span>" +
+                        "<span class=\"model-option-name\">" + escapeHTML(m.id) + "</span>" +
                         "<span class=\"custom-select-check\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\"><polyline points=\"20 6 9 17 4 12\"></polyline></svg></span>" +
                         buildModelExcludeButtonHTML(m.id, isExcluded) +
                     "</div>";
@@ -286,9 +339,10 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
             if (!Array.isArray(models) || models.length === 0) return;
             window.cpaAvailableModels = models;
 
+            const aggregatedModels = aggregateModelCatalog(models);
             const geminiModels = [];
             const claudeModels = [];
-            models.forEach(m => {
+            aggregatedModels.forEach(m => {
                 const p = m.quota_pool || resolveModelPool(m.id);
                 if (p === "gemini") {
                     geminiModels.push(m);
@@ -301,16 +355,32 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
                 const select = document.getElementById(selectId);
                 const menu = document.getElementById(menuId);
                 if (!select || !menu || poolModels.length === 0) return;
-                const candidateVal = configuredVal || select.value || poolModels[0].id;
-                const hasVal = poolModels.some(m => m.id === candidateVal);
-                const currentVal = hasVal ? candidateVal : poolModels[0].id;
+                const candidateVal = configuredVal || select.value || poolModels[0].variants[0] || poolModels[0].id;
+                const candidateBase = normalizeModelKey(stripModelThinkingSuffix(candidateVal));
+
+                function pickRepresentativeValue(group) {
+                    if (group.variants.indexOf(candidateVal) >= 0) {
+                        return candidateVal;
+                    }
+                    if (group.variants.indexOf(group.id) >= 0) {
+                        return group.id;
+                    }
+                    return group.variants[0] || group.id;
+                }
+
+                const matchedGroup = poolModels.find(g => g.variants.indexOf(candidateVal) >= 0)
+                    || poolModels.find(g => normalizeModelKey(g.id) === candidateBase)
+                    || poolModels[0];
+                const currentVal = pickRepresentativeValue(matchedGroup);
+
                 let selHtml = "";
                 let menuHtml = "";
-                poolModels.forEach(m => {
-                    const isSel = m.id === currentVal;
-                    selHtml += "<option value=\"" + escapeHTML(m.id) + "\"" + (isSel ? " selected" : "") + ">" + escapeHTML(m.display_name || m.id) + "</option>";
-                    menuHtml += "<div class=\"custom-select-option" + (isSel ? " selected" : "") + "\" data-value=\"" + escapeHTML(m.id) + "\" onclick=\"" + selectFnName + "('" + escapeHTML(m.id) + "', event)\" role=\"option\" aria-selected=\"" + isSel + "\">" +
-                        "<span>" + escapeHTML(m.display_name || m.id) + "</span>" +
+                poolModels.forEach(g => {
+                    const optVal = pickRepresentativeValue(g);
+                    const isSel = optVal === currentVal;
+                    selHtml += "<option value=\"" + escapeHTML(optVal) + "\"" + (isSel ? " selected" : "") + ">" + escapeHTML(g.id) + "</option>";
+                    menuHtml += "<div class=\"custom-select-option" + (isSel ? " selected" : "") + "\" data-value=\"" + escapeHTML(optVal) + "\" onclick=\"" + selectFnName + "('" + escapeHTML(optVal) + "', event)\" role=\"option\" aria-selected=\"" + isSel + "\">" +
+                        "<span>" + escapeHTML(g.id) + "</span>" +
                         "<span class=\"custom-select-check\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\"><polyline points=\"20 6 9 17 4 12\"></polyline></svg></span>" +
                         "</div>";
                 });
@@ -344,8 +414,8 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
             toggleCustomModelSelect(event);
         }
         function selectModelGroup(value, event) {
-            let model = "gemini-3.8-flash-high";
-            if (value === "claude_gpt") model = "claude-sonnet-5-5-high";
+            let model = "gemini-3.8-flash";
+            if (value === "claude_gpt") model = "claude-sonnet-5-5";
             selectModel(model, event);
         }
         function updateCustomSelectDisplay() {
@@ -415,8 +485,12 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
             const select = document.getElementById("cfgWarmupGeminiModelSelect");
             const label = document.getElementById("customWarmupGeminiLabel");
             if (select && label) {
-                const selectedOpt = select.options[select.selectedIndex];
-                if (selectedOpt) label.textContent = selectedOpt.text || selectedOpt.value;
+                const selectedOpt = select.options && select.options[select.selectedIndex];
+                if (selectedOpt) {
+                    label.textContent = selectedOpt.text || stripModelThinkingSuffix(selectedOpt.value) || selectedOpt.value;
+                } else if (select.value) {
+                    label.textContent = stripModelThinkingSuffix(select.value) || select.value;
+                }
             }
             const menu = document.getElementById("customWarmupGeminiMenu");
             if (menu && select) {
@@ -447,8 +521,12 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
             const select = document.getElementById("cfgWarmupClaudeModelSelect");
             const label = document.getElementById("customWarmupClaudeLabel");
             if (select && label) {
-                const selectedOpt = select.options[select.selectedIndex];
-                if (selectedOpt) label.textContent = selectedOpt.text || selectedOpt.value;
+                const selectedOpt = select.options && select.options[select.selectedIndex];
+                if (selectedOpt) {
+                    label.textContent = selectedOpt.text || stripModelThinkingSuffix(selectedOpt.value) || selectedOpt.value;
+                } else if (select.value) {
+                    label.textContent = stripModelThinkingSuffix(select.value) || select.value;
+                }
             }
             const menu = document.getElementById("customWarmupClaudeMenu");
             if (menu && select) {

@@ -309,10 +309,15 @@ func (r *stateRepository) SetModelExcluded(
 		return nil, err
 	}
 	dyn := r.DynamicConfig(base)
+	normBase := config.StripModelThinkingSuffix(normModel)
+	isPureBase := normBase != "" && normBase == normModel
 	filtered := make([]string, 0, len(dyn.ExcludedModels)+1)
 	for _, existing := range dyn.ExcludedModels {
 		normExisting := strings.ToLower(strings.TrimSpace(existing))
 		if normExisting == "" || normExisting == normModel {
+			continue
+		}
+		if isPureBase && config.StripModelThinkingSuffix(normExisting) == normModel {
 			continue
 		}
 		filtered = append(filtered, normExisting)
