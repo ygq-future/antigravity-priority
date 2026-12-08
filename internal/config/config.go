@@ -81,6 +81,10 @@ const (
 	MinRateLimitCooldownMinutes = 1
 	// MaxRateLimitCooldownMinutes is the maximum 429 cooldown duration.
 	MaxRateLimitCooldownMinutes = 1440
+	// DefaultInterval is the default high-frequency calibration interval ceiling.
+	DefaultInterval = 30 * time.Minute
+	// MinInterval is the minimum allowed custom calibration interval.
+	MinInterval = 5 * time.Minute
 )
 
 // ErrInvalidConfig indicates configuration parsing or validation failure.
@@ -224,7 +228,7 @@ func (w *WarmupConfig) ClearWarmupOverride(authIndex string) {
 // that can be modified via the UI Config Center without restarting the plugin (REQ-09).
 type DynamicConfig struct {
 	AutoApply                bool              `json:"auto_apply"`
-	Interval                 string            `json:"interval"` // e.g. "15m", "30m"
+	Interval                 string            `json:"interval"` // e.g. "30m", "1h"
 	MaxConcurrency           int               `json:"max_concurrency"`
 	UrgencyTolerance         float64           `json:"urgency_tolerance"`           // e.g. 0.05
 	RateLimitCooldownMinutes int               `json:"rate_limit_cooldown_minutes"` // e.g. 5
@@ -259,7 +263,7 @@ func Default() Config {
 	return Config{
 		Enabled:                  true,
 		AutoApply:                false,
-		Interval:                 15 * time.Minute,
+		Interval:                 DefaultInterval,
 		MaxConcurrency:           6,
 		UrgencyTolerance:         DefaultUrgencyTolerance,
 		RateLimitCooldownMinutes: DefaultRateLimitCooldownMinutes,
@@ -363,10 +367,10 @@ func IsModelExcluded(excludedModels []string, model string) bool {
 func (dyn DynamicConfig) Validate() error {
 	interval, err := time.ParseDuration(dyn.Interval)
 	if err != nil || interval <= 0 {
-		return fmt.Errorf("invalid interval %q: must be positive duration (e.g. 15m)", dyn.Interval)
+		return fmt.Errorf("invalid interval %q: must be positive duration (e.g. 30m)", dyn.Interval)
 	}
-	if interval < time.Minute {
-		return fmt.Errorf("interval %s too short: minimum is 1m", dyn.Interval)
+	if interval < MinInterval {
+		return fmt.Errorf("interval %s too short: minimum is %s", dyn.Interval, MinInterval)
 	}
 	if dyn.MaxConcurrency < MinMaxConcurrency || dyn.MaxConcurrency > MaxMaxConcurrency {
 		return fmt.Errorf("max_concurrency must be between %d and %d, got %d", MinMaxConcurrency, MaxMaxConcurrency, dyn.MaxConcurrency)

@@ -266,7 +266,7 @@ func TestDevRuntimeUsesProductionPathForProbeAndManagement(t *testing.T) {
 		t.Fatal(err)
 	}
 	dynamic.AutoApply = true
-	dynamic.Interval = "1m"
+	dynamic.Interval = "5m"
 	if err := dev.runtime.SetDynamicConfig(context.Background(), dynamic); err != nil {
 		t.Fatal(err)
 	}

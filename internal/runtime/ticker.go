@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"antigravity-priority/internal/config"
 )
 
 type tickerWorker struct {
@@ -18,7 +20,7 @@ func (w *tickerWorker) start(rootCtx context.Context, rt *Runtime) {
 	w.cancel = cancel
 	interval := w.interval
 	if interval <= 0 {
-		interval = 15 * time.Minute
+		interval = config.DefaultInterval
 	}
 	go func() {
 		defer close(w.done)

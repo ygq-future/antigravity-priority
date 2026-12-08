@@ -347,11 +347,16 @@ func (d *devHost) ListAuthModels(ctx context.Context) ([]host.AuthModelsEntry, e
 	for _, file := range files {
 		isFree := isDevFreeAuthIndex(file.AuthIndex)
 		models := []string{
-			"gemini-3.8-flash-high",
-			"gemini-3-flash",
-			"gemini-3.5-flash-lite",
-			"gemini-3.1-flash-lite",
 			"gemini-3.1-flash-image",
+			"gemini-3.5-flash-lite",
+			"gemini-4-hydrogen-high",
+			"gemini-4-hydrogen-low",
+			"gemini-4-hydrogen-medium",
+			"gemini-4-hydrogen-xhigh",
+			"gemini-4-neon-high",
+			"gemini-4-neon-low",
+			"gemini-4-neon-medium",
+			"gemini-4-neon-xhigh",
 		}
 		if !isFree {
 			models = append(models,

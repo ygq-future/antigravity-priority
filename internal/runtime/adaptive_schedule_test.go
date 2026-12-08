@@ -273,7 +273,7 @@ func TestRuntime_AdaptiveTicker_IdleSkipsAndBurstWakes(t *testing.T) {
 		t.Fatal(err)
 	}
 	dyn.AutoApply = true
-	dyn.Interval = "1m"
+	dyn.Interval = "5m"
 	if err := r.SetDynamicConfig(context.Background(), dyn); err != nil {
 		t.Fatal(err)
 	}
@@ -310,8 +310,8 @@ func TestRuntime_AdaptiveTicker_IdleSkipsAndBurstWakes(t *testing.T) {
 		t.Fatalf("expected curr_window_requests=4, got %v", schedBurst["curr_window_requests"])
 	}
 
-	// Advance clock by 35s and trigger worker wake so it sees the elapsed deadline without waiting real wall time.
-	clock.Advance(35 * time.Second)
+	// Advance clock by 5m and trigger worker wake so it sees the elapsed deadline without waiting real wall time.
+	clock.Advance(5 * time.Minute)
 	r.signalAutoScheduleWorker()
 
 	deadline := time.Now().Add(2 * time.Second)

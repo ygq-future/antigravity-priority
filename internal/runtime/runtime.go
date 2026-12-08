@@ -548,7 +548,7 @@ func (r *Runtime) latchRetryDeadline(nextAt time.Time) {
 
 func (r *Runtime) evaluateAutoSchedule(now time.Time, interval time.Duration, forDirectAutoCall bool) AdaptiveScheduleSnapshot {
 	if interval <= 0 {
-		interval = 15 * time.Minute
+		interval = config.DefaultInterval
 	}
 	last := r.state.LastAutoApplyAt()
 	store := r.state.StoreOrNil()

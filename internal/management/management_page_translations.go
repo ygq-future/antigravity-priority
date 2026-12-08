@@ -60,7 +60,7 @@ var configTranslationKeys = []string{
 	"cfgUrgencyTolerance", "cfgUrgencyToleranceHint", "cfgSampleCapacity", "cfgSampleCapacityHint",
 	"cfgCooldownMinutes", "cfgCooldownMinutesHint",
 	"btnSaveConfig", "btnResetToDefaults", "configSaveSuccess", "confirmResetConfigTitle", "confirmResetConfigMsg",
-	"optInterval5m", "optInterval15m", "optInterval30m", "optInterval1h", "optIntervalCustom", "valErrInterval",
+	"optInterval15m", "optInterval30m", "optInterval1h", "optIntervalCustom", "valErrInterval",
 	"valErrConcurrency", "valErrUrgencyTol", "valErrSampleCapacity", "valErrCooldown",
 	"cfgCardWarmupTitle", "cfgWarmupGemini", "cfgWarmupGeminiHint", "cfgWarmupGeminiHintTitle", "cfgWarmupGeminiModel", "cfgWarmupGeminiModelHint",
 	"cfgWarmupClaude", "cfgWarmupClaudeHint", "cfgWarmupClaudeHintTitle", "cfgWarmupClaudeModel", "cfgWarmupClaudeModelHint",

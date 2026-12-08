@@ -129,7 +129,7 @@ In the **`⚙️ Config Center`** tab of the management dashboard, the following
 | Setting | Default | Range/Options | Description |
 | :--- | :--- | :--- | :--- |
 | **Adaptive Quota Calibration (`auto_apply`)** | `false` | On / Off | When true, background calibration adapts to request frequency: probes run within the interval ceiling under active traffic, stretch when sparse, and fall back to long-interval checks while idle. |
-| **Active Calibration Max Interval (`interval`)** | `15m` | `5m`, `15m`, `30m`, `1h`, custom | Maximum calibration interval under frequent traffic (with jitter); sparse traffic stretches to 2–6 hours and idle traffic falls back to checks at most every 4 hours. Changes take effect immediately without restarting. |
+| **Active Calibration Max Interval (`interval`)** | `30m` | `15m`, `30m`, `1h`, custom (min `5m`) | Maximum calibration interval under frequent traffic (with jitter); sparse traffic stretches to 2–6 hours and idle traffic falls back to checks at most every 4 hours. Changes take effect immediately without restarting. |
 | **Max Probe Concurrency (`max_concurrency`)** | `6` | `1 ~ 32` | Maximum concurrent goroutines for quota probe requests to Google API. |
 | **Urgency Bucket Tolerance (`urgency_tolerance`)** | `0.05` | `0.00 ~ 0.50` | Accounts within this tolerance share the same priority for round-robin balancing. |
 | **Adaptive Sample Capacity (`quota_sample_capacity`)** | `6` | `2 ~ 30` | FIFO history retained for both consumption-trend inspection and burn-rate learning. |

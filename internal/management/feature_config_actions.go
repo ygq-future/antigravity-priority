@@ -54,7 +54,7 @@ const templateScriptConfigRaw = `        let originalConfigState = null;
             var autoApply = Boolean(document.getElementById("cfgAutoApply") && document.getElementById("cfgAutoApply").checked);
             var intervalSelect = document.getElementById("cfgIntervalSelect");
             var intervalCustom = document.getElementById("cfgIntervalCustom");
-            var interval = "15m";
+            var interval = "30m";
             if (intervalSelect) {
                 interval = intervalSelect.value === "custom" ? ((intervalCustom && intervalCustom.value.trim()) || "") : intervalSelect.value;
             }
@@ -417,9 +417,9 @@ const templateScriptConfigRaw = `        let originalConfigState = null;
 
             var intervalSelect = document.getElementById("cfgIntervalSelect");
             var intervalCustom = document.getElementById("cfgIntervalCustom");
-            var intervalVal = cfg.interval || "15m";
+            var intervalVal = cfg.interval || "30m";
             if (intervalSelect) {
-                if (["5m", "15m", "30m", "1h"].indexOf(intervalVal) >= 0) {
+                if (["15m", "30m", "1h"].indexOf(intervalVal) >= 0) {
                     intervalSelect.value = intervalVal;
                     if (intervalCustom) intervalCustom.hidden = true;
                 } else {
@@ -539,11 +539,11 @@ const templateScriptConfigRaw = `        let originalConfigState = null;
                 var autoApply = Boolean(document.getElementById("cfgAutoApply") && document.getElementById("cfgAutoApply").checked);
                 var intervalSelect = document.getElementById("cfgIntervalSelect");
                 var intervalCustom = document.getElementById("cfgIntervalCustom");
-                var interval = "15m";
+                var interval = "30m";
                 if (intervalSelect) {
                     if (intervalSelect.value === "custom") {
                         interval = (intervalCustom && intervalCustom.value.trim()) || "";
-                        if (!interval || parseGoDurationMillis(interval) < 60000) {
+                        if (!interval || parseGoDurationMillis(interval) < 300000) {
                             showToast(t("valErrInterval"), "error");
                             if (intervalCustom) intervalCustom.focus();
                             updateSaveButtonState();

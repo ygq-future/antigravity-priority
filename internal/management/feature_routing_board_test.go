@@ -1311,15 +1311,15 @@ if (elements.credentialsContainer.children[1].innerHTML.indexOf("不支持该模
     throw new Error("lite-only credential must be marked unsupported for gemini-4-neon");
 }
 
-// Verify warmup dropdowns aggregate display names while retaining raw model IDs as values
-if (elements.customWarmupGeminiLabel.textContent !== "gemini-4-neon" || elements.cfgWarmupGeminiModelSelect.value !== "gemini-4-neon-medium") {
+// Verify warmup dropdowns preserve raw model IDs without aggregating thinking suffixes
+if (elements.customWarmupGeminiLabel.textContent !== "gemini-4-neon-medium" || elements.cfgWarmupGeminiModelSelect.value !== "gemini-4-neon-medium") {
     throw new Error("warmup gemini dropdown mismatch: label=" + elements.customWarmupGeminiLabel.textContent + " value=" + elements.cfgWarmupGeminiModelSelect.value);
 }
-if (elements.customWarmupClaudeLabel.textContent !== "claude-sonnet-5-5" || elements.cfgWarmupClaudeModelSelect.value !== "claude-sonnet-5-5-high") {
+if (elements.customWarmupClaudeLabel.textContent !== "claude-sonnet-5-5-high" || elements.cfgWarmupClaudeModelSelect.value !== "claude-sonnet-5-5-high") {
     throw new Error("warmup claude dropdown mismatch: label=" + elements.customWarmupClaudeLabel.textContent + " value=" + elements.cfgWarmupClaudeModelSelect.value);
 }
-if ((elements.customWarmupGeminiMenu.innerHTML.match(/custom-select-option/g) || []).length !== 4) {
-    throw new Error("warmup gemini menu must aggregate into 4 pure models, got: " + elements.customWarmupGeminiMenu.innerHTML);
+if ((elements.customWarmupGeminiMenu.innerHTML.match(/custom-select-option/g) || []).length !== 10) {
+    throw new Error("warmup gemini menu must list all 10 raw models, got: " + elements.customWarmupGeminiMenu.innerHTML);
 }
 
 // Verify pure exclusion matches suffixed variants

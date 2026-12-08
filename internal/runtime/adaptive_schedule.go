@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"antigravity-priority/internal/config"
 	"antigravity-priority/internal/state"
 )
 
@@ -106,10 +107,10 @@ func evaluateAdaptivePlan(in adaptiveEvalInput) (AdaptiveScheduleSnapshot, adapt
 	now := in.now.UTC()
 	interval := in.interval
 	if interval <= 0 {
-		interval = 15 * time.Minute
+		interval = config.DefaultInterval
 	}
-	if interval < time.Minute {
-		interval = time.Minute
+	if interval < config.MinInterval {
+		interval = config.MinInterval
 	}
 	jitter := in.jitterRange
 	if jitter == nil {

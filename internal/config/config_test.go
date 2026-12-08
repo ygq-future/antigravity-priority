@@ -20,8 +20,8 @@ func TestDefault(t *testing.T) {
 	if cfg.AutoApply {
 		t.Errorf("expected AutoApply=false, got %v", cfg.AutoApply)
 	}
-	if cfg.Interval != 15*time.Minute {
-		t.Errorf("expected Interval=15m, got %v", cfg.Interval)
+	if cfg.Interval != 30*time.Minute {
+		t.Errorf("expected Interval=30m, got %v", cfg.Interval)
 	}
 	if cfg.MaxConcurrency != 6 {
 		t.Errorf("expected MaxConcurrency=6, got %v", cfg.MaxConcurrency)
@@ -80,8 +80,8 @@ func TestLoadBytes_JSON(t *testing.T) {
 		t.Errorf("expected StateCachePath='custom/path.json', got %v", cfg.StateCachePath)
 	}
 	// Defaults preserved for business fields
-	if cfg.Interval != 15*time.Minute {
-		t.Errorf("expected default Interval=15m, got %v", cfg.Interval)
+	if cfg.Interval != 30*time.Minute {
+		t.Errorf("expected default Interval=30m, got %v", cfg.Interval)
 	}
 }
 
@@ -275,8 +275,8 @@ func TestDynamicConfig_ValidateAndApplyTo(t *testing.T) {
 				wantErr: "invalid interval",
 			},
 			{
-				name:    "interval duration too short (< 1m)",
-				mutate:  func(dyn *config.DynamicConfig) { dyn.Interval = "30s" },
+				name:    "interval duration too short (< 5m)",
+				mutate:  func(dyn *config.DynamicConfig) { dyn.Interval = "4m" },
 				wantErr: "too short",
 			},
 			{
@@ -361,6 +361,7 @@ func TestDynamicConfig_ValidateAndApplyTo(t *testing.T) {
 			{"sample capacity maximum", func(d *config.DynamicConfig) { d.QuotaSampleCapacity = 30 }},
 			{"request history minimum", func(d *config.DynamicConfig) { d.RequestHistoryLimit = 1 }},
 			{"request history maximum", func(d *config.DynamicConfig) { d.RequestHistoryLimit = 1000 }},
+			{"interval minimum (5m)", func(d *config.DynamicConfig) { d.Interval = "5m" }},
 		}
 		for _, tt := range validCases {
 			t.Run(tt.name, func(t *testing.T) {

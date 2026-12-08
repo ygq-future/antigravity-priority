@@ -578,8 +578,8 @@ func TestRuntime_AutoApply_Cooldown(t *testing.T) {
 		t.Errorf("expected cooldown to prevent second call, got %d calls", calls)
 	}
 
-	// Advance clock past 15m interval with zero requests: should stay idle and skip
-	clock.Advance(16 * time.Minute)
+	// Advance clock past 30m interval with zero requests: should stay idle and skip
+	clock.Advance(31 * time.Minute)
 	if err := r.AutoApply(context.Background()); err != nil {
 		t.Fatalf("idle auto apply failed: %v", err)
 	}
@@ -588,7 +588,7 @@ func TestRuntime_AutoApply_Cooldown(t *testing.T) {
 	}
 
 	// Send frequent requests and verify AutoApply runs after cooldown
-	for range 5 {
+	for range 6 {
 		clock.Advance(30 * time.Second)
 		r.Handle(context.Background(), runtime.MethodUsageHandle, []byte(`{"Provider":"antigravity","Model":"gemini-3-flash","AuthIndex":"auth-1","Failed":false}`))
 	}
@@ -624,9 +624,9 @@ func TestRuntime_AutoApply_HonorsPersistedIntervalAfterRestart(t *testing.T) {
 		t.Fatalf("shutdown first runtime failed: %v", err)
 	}
 
-	// Restart 5 minutes into the 15-minute interval: the remaining 10 minutes
+	// Restart 10 minutes into the 30-minute default interval: the remaining 20 minutes
 	// must be honored instead of starting the schedule over.
-	clock.Advance(5 * time.Minute)
+	clock.Advance(10 * time.Minute)
 	restartedCalls := 0
 	restarted := newTestRuntime(t, runtime.Options{
 		Clock:          clock,
@@ -642,7 +642,7 @@ func TestRuntime_AutoApply_HonorsPersistedIntervalAfterRestart(t *testing.T) {
 		}
 	}()
 
-	for range 5 {
+	for range 6 {
 		clock.Advance(20 * time.Second)
 		restarted.Handle(context.Background(), runtime.MethodUsageHandle, []byte(`{"Provider":"antigravity","Model":"gemini-3-flash","AuthIndex":"auth-1","Failed":false}`))
 	}
@@ -653,7 +653,7 @@ func TestRuntime_AutoApply_HonorsPersistedIntervalAfterRestart(t *testing.T) {
 		t.Fatalf("expected restarted runtime to wait out the remaining interval, got %d calls", restartedCalls)
 	}
 
-	clock.Advance(11 * time.Minute)
+	clock.Advance(21 * time.Minute)
 	if err := restarted.AutoApply(ctx); err != nil {
 		t.Fatalf("auto apply after interval elapsed failed: %v", err)
 	}
@@ -1775,8 +1775,8 @@ func TestRuntime_GetSetDynamicConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get dynamic config failed: %v", err)
 	}
-	if dynCfg.Interval != "15m0s" {
-		t.Errorf("expected default Interval=15m0s, got %q", dynCfg.Interval)
+	if dynCfg.Interval != "30m0s" {
+		t.Errorf("expected default Interval=30m0s, got %q", dynCfg.Interval)
 	}
 	if dynCfg.QuotaSampleCapacity != 6 {
 		t.Errorf("expected default QuotaSampleCapacity=6, got %d", dynCfg.QuotaSampleCapacity)

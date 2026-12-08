@@ -339,15 +339,18 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
             if (!Array.isArray(models) || models.length === 0) return;
             window.cpaAvailableModels = models;
 
-            const aggregatedModels = aggregateModelCatalog(models);
             const geminiModels = [];
             const claudeModels = [];
-            aggregatedModels.forEach(m => {
-                const p = m.quota_pool || resolveModelPool(m.id);
+            const seen = {};
+            models.forEach(m => {
+                const rawId = typeof m === "string" ? m : (m && m.id);
+                if (!rawId || seen[rawId]) return;
+                seen[rawId] = true;
+                const p = (m && m.quota_pool) || resolveModelPool(rawId);
                 if (p === "gemini") {
-                    geminiModels.push(m);
+                    geminiModels.push(rawId);
                 } else if (p === "claude_gpt") {
-                    claudeModels.push(m);
+                    claudeModels.push(rawId);
                 }
             });
 
@@ -355,32 +358,16 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
                 const select = document.getElementById(selectId);
                 const menu = document.getElementById(menuId);
                 if (!select || !menu || poolModels.length === 0) return;
-                const candidateVal = configuredVal || select.value || poolModels[0].variants[0] || poolModels[0].id;
-                const candidateBase = normalizeModelKey(stripModelThinkingSuffix(candidateVal));
-
-                function pickRepresentativeValue(group) {
-                    if (group.variants.indexOf(candidateVal) >= 0) {
-                        return candidateVal;
-                    }
-                    if (group.variants.indexOf(group.id) >= 0) {
-                        return group.id;
-                    }
-                    return group.variants[0] || group.id;
-                }
-
-                const matchedGroup = poolModels.find(g => g.variants.indexOf(candidateVal) >= 0)
-                    || poolModels.find(g => normalizeModelKey(g.id) === candidateBase)
-                    || poolModels[0];
-                const currentVal = pickRepresentativeValue(matchedGroup);
+                const candidateVal = configuredVal || select.value || poolModels[0];
+                const currentVal = poolModels.indexOf(candidateVal) >= 0 ? candidateVal : poolModels[0];
 
                 let selHtml = "";
                 let menuHtml = "";
-                poolModels.forEach(g => {
-                    const optVal = pickRepresentativeValue(g);
-                    const isSel = optVal === currentVal;
-                    selHtml += "<option value=\"" + escapeHTML(optVal) + "\"" + (isSel ? " selected" : "") + ">" + escapeHTML(g.id) + "</option>";
-                    menuHtml += "<div class=\"custom-select-option" + (isSel ? " selected" : "") + "\" data-value=\"" + escapeHTML(optVal) + "\" onclick=\"" + selectFnName + "('" + escapeHTML(optVal) + "', event)\" role=\"option\" aria-selected=\"" + isSel + "\">" +
-                        "<span>" + escapeHTML(g.id) + "</span>" +
+                poolModels.forEach(modelId => {
+                    const isSel = modelId === currentVal;
+                    selHtml += "<option value=\"" + escapeHTML(modelId) + "\"" + (isSel ? " selected" : "") + ">" + escapeHTML(modelId) + "</option>";
+                    menuHtml += "<div class=\"custom-select-option" + (isSel ? " selected" : "") + "\" data-value=\"" + escapeHTML(modelId) + "\" onclick=\"" + selectFnName + "('" + escapeHTML(modelId) + "', event)\" role=\"option\" aria-selected=\"" + isSel + "\">" +
+                        "<span>" + escapeHTML(modelId) + "</span>" +
                         "<span class=\"custom-select-check\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\"><polyline points=\"20 6 9 17 4 12\"></polyline></svg></span>" +
                         "</div>";
                 });
