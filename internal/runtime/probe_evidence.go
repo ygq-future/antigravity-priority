@@ -12,6 +12,7 @@ import (
 	"antigravity-priority/internal/core"
 	"antigravity-priority/internal/evidence"
 	"antigravity-priority/internal/host"
+	"antigravity-priority/internal/priority"
 	"antigravity-priority/internal/provider/antigravity"
 	"antigravity-priority/internal/state"
 )
@@ -303,7 +304,7 @@ func recordAntigravityProbeResult(ctx context.Context, store *state.Store, resul
 			ObservedAt: now,
 			Reason:     result.Error,
 		})
-	case result.Status != antigravity.StatusReady || result.ResetAt == nil || result.Remaining == nil:
+	case result.Status != antigravity.StatusReady || !priority.HasValidResetOrFullQuota(result.Remaining, result.ResetAt, result.ShortWindowResetAt, result.LongWindowResetAt):
 		return store.MarkProbeFailure(ctx, state.ProbeFailure{
 			AuthIndex:  result.AuthIndex,
 			Provider:   core.ProviderAntigravity,
@@ -318,7 +319,7 @@ func recordAntigravityProbeResult(ctx context.Context, store *state.Store, resul
 		Provider:             core.ProviderAntigravity,
 		ModelGroup:           string(result.ModelGroup),
 		ObservedAt:           result.ObservedAt,
-		ResetAt:              *result.ResetAt,
+		ResetAt:              timeOrZero(result.ResetAt),
 		Remaining:            *result.Remaining,
 		ShortWindowResetAt:   timeOrZero(result.ShortWindowResetAt),
 		ShortWindowRemaining: result.ShortWindowRemaining,
@@ -329,6 +330,7 @@ func recordAntigravityProbeResult(ctx context.Context, store *state.Store, resul
 		ProbeRoundID:         roundID,
 		UsageWatermark:       watermark,
 	})
+
 }
 
 func historicalObservations(store *state.Store, credentials []core.Credential) []evidence.HistoricalObservation {

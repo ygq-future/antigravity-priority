@@ -434,7 +434,7 @@ const templateScriptOverviewRender = `        var stripModelThinkingSuffix = typ
 
                     const resetTime = d.reset_at || "";
                     const expiryMode = quotaWindowExpiryMode(b.kind, hasVal ? Number(d.remaining) : null);
-                    const resetStr = resetTime ? formatCountdown(resetTime, expiryMode) : "-";
+                    const resetStr = resetTime ? formatCountdown(resetTime, expiryMode) : (hasVal && Number(d.remaining) >= 100 ? (currentLang === "zh-CN" ? "就绪" : "Ready") : "-");
 
                     let estBurnTag = "";
                     if (b.isActive) {

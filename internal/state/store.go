@@ -1369,7 +1369,7 @@ func (s *Store) GetHistoricalEvidence(authIndex, modelGroup string) (priority.Qu
 		return priority.QuotaEvidence{}, false
 	}
 
-	if entry.ObservedAt.IsZero() || (entry.ResetAt.IsZero() && entry.ShortWindowResetAt.IsZero() && entry.LongWindowResetAt.IsZero()) {
+	if entry.ObservedAt.IsZero() || !priority.HasValidResetOrFullQuota(&entry.Remaining, &entry.ResetAt, &entry.ShortWindowResetAt, &entry.LongWindowResetAt) {
 		return priority.QuotaEvidence{}, false
 	}
 

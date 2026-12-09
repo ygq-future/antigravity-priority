@@ -102,6 +102,36 @@ func TestClassify_UnavailableProbeIsNotFailure(t *testing.T) {
 	}
 }
 
+func TestClassify_FullUnusedQuotaWithoutResetTimeIsFresh(t *testing.T) {
+	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	full := int64(100)
+	result := evidence.Classify(evidence.Input{
+		Round:       evidence.Round{ID: "round-current", ModelGroup: config.AntigravityModelGroupClaudeGPT},
+		Credentials: []core.Credential{{AuthIndex: "full-claude", Provider: core.ProviderAntigravity}},
+		Probes: []evidence.ProbeObservation{{
+			RoundID: "round-current",
+			Result: antigravity.ProbeResult{
+				Provider:             core.ProviderAntigravity,
+				AuthIndex:            "full-claude",
+				ModelGroup:           antigravity.ModelGroupClaudeGPT,
+				ObservedAt:           now,
+				Remaining:            &full,
+				ShortWindowRemaining: &full,
+				LongWindowRemaining:  &full,
+				Status:               antigravity.StatusReady,
+				PlanType:             core.PlanTypePro,
+			},
+		}},
+	})
+
+	if len(result.Eligible) != 1 || result.Eligible[0].AuthIndex != "full-claude" {
+		t.Fatalf("full unused quota without resetTime must be eligible: %#v", result.Eligible)
+	}
+	if len(result.Observations) != 1 || result.Observations[0].Kind != evidence.ObservationFresh {
+		t.Fatalf("observations = %#v; want ObservationFresh", result.Observations)
+	}
+}
+
 func TestClassify_HistoricalUnavailableIsNotFailure(t *testing.T) {
 	now := time.Date(2026, 8, 22, 10, 0, 0, 0, time.UTC)
 	result := evidence.Classify(evidence.Input{

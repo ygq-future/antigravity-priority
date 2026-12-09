@@ -338,3 +338,88 @@ func TestCollectFreshEvidence_PartialSummaryReportsOnlyObservedPools(t *testing.
 		t.Fatalf("Gemini eligible = %#v; an unobserved pool must not become eligible", geminiResult.Eligible)
 	}
 }
+
+func TestCollectFreshEvidence_FullClaudeQuotaWithoutResetTimeReplacesStaleStoreEntry(t *testing.T) {
+	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	store, err := state.Load(context.Background(), filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatalf("load store: %v", err)
+	}
+
+	staleRem := int64(52)
+	staleReset := now.Add(-1 * time.Hour)
+	if err := store.MarkProbeSuccess(context.Background(), state.ProbeSuccess{
+		AuthIndex:            "auth-claude-full",
+		Provider:             core.ProviderAntigravity,
+		ModelGroup:           string(config.AntigravityModelGroupClaudeGPT),
+		ObservedAt:           now.Add(-6 * time.Hour),
+		ResetAt:              staleReset,
+		Remaining:            52,
+		ShortWindowResetAt:   staleReset,
+		ShortWindowRemaining: &staleRem,
+		LongWindowResetAt:    staleReset,
+		LongWindowRemaining:  &staleRem,
+	}); err != nil {
+		t.Fatalf("seed stale store entry: %v", err)
+	}
+
+	body := `{
+		"groups": [
+			{
+				"displayName": "Gemini Models",
+				"description": "Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen",
+				"buckets": [
+					{"bucketId":"gemini-weekly","displayName":"Weekly Limit Remaining","window":"weekly","resetTime":"2026-12-13T08:49:26Z","remainingFraction":0.6072789},
+					{"bucketId":"gemini-5h","displayName":"Five Hour Limit Remaining","window":"5h","resetTime":"2026-12-09T14:25:06Z","remainingFraction":1}
+				]
+			},
+			{
+				"displayName": "Claude and GPT models",
+				"description": "Models within this group: Claude Opus 5.5, Claude Sonnet 5.5",
+				"buckets": [
+					{"bucketId":"3p-weekly","displayName":"Weekly Limit Remaining","window":"weekly","remainingFraction":1},
+					{"bucketId":"3p-5h","displayName":"Five Hour Limit Remaining","window":"5h","remainingFraction":1}
+				]
+			}
+		]
+	}`
+	mock := &probeEvidenceMockHost{
+		doFn: func(_ context.Context, _ host.HTTPRequest) (host.HTTPResponse, error) {
+			return host.HTTPResponse{StatusCode: http.StatusOK, Body: []byte(body)}, nil
+		},
+	}
+	client := host.NewClient(mock)
+
+	collected, err := collectFreshEvidence(context.Background(), collectInput{
+		client:         client,
+		store:          store,
+		credentials:    []core.Credential{{AuthIndex: "auth-claude-full", Provider: core.ProviderAntigravity}},
+		authMaterials:  map[string]authMaterial{"auth-claude-full": {accessToken: "tok", projectID: "proj"}},
+		now:            now,
+		maxConcurrency: 1,
+		sampleCapacity: 10,
+	})
+	if err != nil {
+		t.Fatalf("collectFreshEvidence failed: %v", err)
+	}
+
+	claudeResult := collected.ByGroup[config.AntigravityModelGroupClaudeGPT]
+	if len(claudeResult.Eligible) != 1 {
+		t.Fatalf("Claude/GPT eligible = %d; want 1", len(claudeResult.Eligible))
+	}
+	ev := claudeResult.Eligible[0]
+	if ev.ShortWindowRemaining == nil || *ev.ShortWindowRemaining != 100 {
+		t.Fatalf("Claude short remaining = %v; want 100", ev.ShortWindowRemaining)
+	}
+	if ev.LongWindowRemaining == nil || *ev.LongWindowRemaining != 100 {
+		t.Fatalf("Claude long remaining = %v; want 100", ev.LongWindowRemaining)
+	}
+
+	hist, ok := store.GetHistoricalEvidence("auth-claude-full", string(config.AntigravityModelGroupClaudeGPT))
+	if !ok {
+		t.Fatalf("expected historical evidence to be stored for full Claude quota without resetTime")
+	}
+	if hist.Remaining == nil || *hist.Remaining != 100 {
+		t.Fatalf("stored historical remaining = %v; want 100", hist.Remaining)
+	}
+}

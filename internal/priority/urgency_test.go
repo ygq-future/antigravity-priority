@@ -311,4 +311,53 @@ func TestExtractQuotaMetrics(t *testing.T) {
 			t.Errorf("expected R7d=1.0 when weekly reset time has passed, got %v", metrics.R7d)
 		}
 	})
+
+	t.Run("full unused windows without reset times use full cycle horizon and do not boost", func(t *testing.T) {
+		rFull := int64(100)
+		ev := QuotaEvidence{
+			AuthIndex:            "auth-full-unused",
+			PlanType:             core.PlanTypePro,
+			Remaining:            &rFull,
+			ShortWindowRemaining: &rFull,
+			LongWindowRemaining:  &rFull,
+		}
+
+		metrics := ExtractQuotaMetrics(ev, now)
+		if metrics.T7d != HoursInWeeklyCycle {
+			t.Errorf("T7d = %v; want %v", metrics.T7d, HoursInWeeklyCycle)
+		}
+		if metrics.T5h != ShortWindowHours {
+			t.Errorf("T5h = %v; want %v", metrics.T5h, ShortWindowHours)
+		}
+		if metrics.IsBoosted {
+			t.Errorf("full unused account without reset time must not be boosted")
+		}
+		if metrics.IsWeeklyDepleted || metrics.IsShortDepleted {
+			t.Errorf("full unused account must not be depleted")
+		}
+	})
+
+	t.Run("unused 7d window without reset time does not fall back to 5h reset or boost", func(t *testing.T) {
+		rFull := int64(100)
+		rShort := int64(80)
+		shortReset := now.Add(3 * time.Hour)
+		ev := QuotaEvidence{
+			AuthIndex:            "auth-mixed-unused-7d",
+			PlanType:             core.PlanTypePro,
+			Remaining:            &rShort,
+			ResetAt:              &shortReset,
+			ShortWindowRemaining: &rShort,
+			ShortWindowResetAt:   &shortReset,
+			LongWindowRemaining:  &rFull,
+			LongWindowResetAt:    nil,
+		}
+
+		metrics := ExtractQuotaMetrics(ev, now)
+		if metrics.T7d != HoursInWeeklyCycle {
+			t.Errorf("T7d = %v; want %v", metrics.T7d, HoursInWeeklyCycle)
+		}
+		if metrics.IsBoosted {
+			t.Errorf("account with unused 7d window must not be boosted via 5h ResetAt fallback")
+		}
+	})
 }

@@ -64,9 +64,9 @@ func CalculateCompositeScore(r7d float64, t7d float64, r5h float64, t5h float64)
 // ExtractQuotaMetrics extracts normalized fractions and computes pacing metrics from probe evidence.
 func ExtractQuotaMetrics(evidence QuotaEvidence, now time.Time) QuotaMetrics {
 	r7d := extractR7d(evidence, now)
-	t7d := extractT7d(evidence, now)
+	t7d := extractT7d(evidence, r7d, now)
 	r5h := extractR5h(evidence, r7d, now)
-	t5h := extractT5h(evidence, now)
+	t5h := extractT5h(evidence, r5h, now)
 
 	cCycle := evidence.CycleBurnRate
 	if cCycle <= 0 {
@@ -122,12 +122,36 @@ func extractR7d(evidence QuotaEvidence, now time.Time) float64 {
 	return 0
 }
 
-func extractT7d(evidence QuotaEvidence, now time.Time) float64 {
+// HasValidResetOrFullQuota reports whether a quota observation has at least one
+// reset timestamp or represents an unused full-capacity (>= 100%) quota.
+func HasValidResetOrFullQuota(remaining *int64, resetAt, shortResetAt, longResetAt *time.Time) bool {
+	if remaining == nil {
+		return false
+	}
+	if (resetAt != nil && !resetAt.IsZero()) ||
+		(shortResetAt != nil && !shortResetAt.IsZero()) ||
+		(longResetAt != nil && !longResetAt.IsZero()) {
+		return true
+	}
+	return *remaining >= 100
+}
+
+func extractT7d(evidence QuotaEvidence, r7d float64, now time.Time) float64 {
+	if evidence.LongWindowRemaining != nil && *evidence.LongWindowRemaining >= 100 &&
+		(evidence.LongWindowResetAt == nil || evidence.LongWindowResetAt.IsZero()) {
+		return HoursInWeeklyCycle
+	}
 	resetAt := evidence.LongWindowResetAt
 	if resetAt == nil {
 		resetAt = evidence.ResetAt
 	}
-	if resetAt == nil || resetAt.IsZero() || !resetAt.After(now) {
+	if resetAt == nil || resetAt.IsZero() {
+		if r7d >= 1.0 {
+			return HoursInWeeklyCycle
+		}
+		return 0
+	}
+	if !resetAt.After(now) {
 		return 0
 	}
 	return resetAt.Sub(now).Hours()
@@ -158,15 +182,25 @@ func extractR5h(evidence QuotaEvidence, fallbackR7d float64, now time.Time) floa
 	return fallbackR7d
 }
 
-func extractT5h(evidence QuotaEvidence, now time.Time) float64 {
+func extractT5h(evidence QuotaEvidence, r5h float64, now time.Time) float64 {
 	if evidence.PlanType == core.PlanTypeFree {
 		return 0
+	}
+	if evidence.ShortWindowRemaining != nil && *evidence.ShortWindowRemaining >= 100 &&
+		(evidence.ShortWindowResetAt == nil || evidence.ShortWindowResetAt.IsZero()) {
+		return ShortWindowHours
 	}
 	resetAt := evidence.ShortWindowResetAt
 	if resetAt == nil {
 		resetAt = evidence.ResetAt
 	}
-	if resetAt == nil || resetAt.IsZero() || !resetAt.After(now) {
+	if resetAt == nil || resetAt.IsZero() {
+		if r5h >= 1.0 {
+			return ShortWindowHours
+		}
+		return 0
+	}
+	if !resetAt.After(now) {
 		return 0
 	}
 	return resetAt.Sub(now).Hours()

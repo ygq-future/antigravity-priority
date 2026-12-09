@@ -247,7 +247,7 @@ func quotaEvidenceFromProbe(result antigravity.ProbeResult, group config.Antigra
 	if result.Provider != core.ProviderAntigravity || result.ModelGroup != group || result.AuthIndex == "" || result.ObservedAt.IsZero() {
 		return priority.QuotaEvidence{}, false
 	}
-	if result.ResetAt == nil || result.Remaining == nil {
+	if !priority.HasValidResetOrFullQuota(result.Remaining, result.ResetAt, result.ShortWindowResetAt, result.LongWindowResetAt) {
 		return priority.QuotaEvidence{}, false
 	}
 	return priority.QuotaEvidence{
@@ -270,8 +270,7 @@ func validQuotaEvidence(evidence priority.QuotaEvidence, group config.Antigravit
 		evidence.AuthIndex != "" &&
 		evidence.ModelGroup == group &&
 		!evidence.ObservedAt.IsZero() &&
-		evidence.ResetAt != nil &&
-		evidence.Remaining != nil
+		priority.HasValidResetOrFullQuota(evidence.Remaining, evidence.ResetAt, evidence.ShortWindowResetAt, evidence.LongWindowResetAt)
 }
 
 func freshObservation(evidence priority.QuotaEvidence) Observation {
