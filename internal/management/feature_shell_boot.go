@@ -18,6 +18,8 @@ const templateScriptBoot = `        // Initialize application with deterministic
             if (!isAuthBlocked) {
                 if (dashboardRefreshInterval) clearInterval(dashboardRefreshInterval);
                 dashboardRefreshInterval = setInterval(refreshOverviewSilently, 15000);
+                if (typeof historyRefreshInterval !== "undefined" && historyRefreshInterval) clearInterval(historyRefreshInterval);
+                historyRefreshInterval = setInterval(refreshHistorySilently, 15000);
             }
         }
         if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
@@ -25,6 +27,8 @@ const templateScriptBoot = `        // Initialize application with deterministic
                 if (!document.hidden && activeTab === "overview" && !isAuthBlocked) {
                     if (typeof checkAutoScheduleReady === "function") checkAutoScheduleReady();
                     if (typeof refreshOverviewSilently === "function") refreshOverviewSilently();
+                } else if (!document.hidden && activeTab === "history" && !isAuthBlocked) {
+                    if (typeof refreshHistorySilently === "function") refreshHistorySilently();
                 }
             });
         }

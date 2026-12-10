@@ -45,6 +45,14 @@ const templateScriptLiveUI = `        function updateAllCountdowns() {
             }
         }
 
+        async function refreshHistorySilently() {
+            if (isAuthBlocked || activeTab !== "history" || document.hidden) return;
+            if (typeof historyState !== "undefined" && (historyState.loading || historyState.offset > historyState.limit)) return;
+            if (typeof fetchRequestHistory === "function") {
+                await fetchRequestHistory({ reset: true, silent: true });
+            }
+        }
+
         function showToast(msg, type) {
             var root = document.getElementById("toastRoot");
             if (!root) return;

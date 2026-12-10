@@ -606,6 +606,10 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
                     clearInterval(dashboardRefreshInterval);
                     dashboardRefreshInterval = null;
                 }
+                if (historyRefreshInterval) {
+                    clearInterval(historyRefreshInterval);
+                    historyRefreshInterval = null;
+                }
                 openKeyModal();
                 throw new Error(currentLang === "zh-CN" ? "需要 CPA 管理密钥进行认证 (401 Unauthorized)" : "Management Key required (401 Unauthorized)");
             }
@@ -615,6 +619,10 @@ const templateScriptControls = `        // Custom Select: shared open/close + vi
                     if (dashboardRefreshInterval) {
                         clearInterval(dashboardRefreshInterval);
                         dashboardRefreshInterval = null;
+                    }
+                    if (historyRefreshInterval) {
+                        clearInterval(historyRefreshInterval);
+                        historyRefreshInterval = null;
                     }
                 }
                 throw new Error(text || resp.statusText);

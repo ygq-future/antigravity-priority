@@ -11,6 +11,7 @@ const templateScriptShellCore = `        const LANG_STORAGE_KEY = "antigravity_p
         let activeTab = "overview";
         let countdownInterval = null;
         let dashboardRefreshInterval = null;
+        let historyRefreshInterval = null;
         let silentDashboardRefreshInFlight = false;
         let probeCooldownTimer = null;
         let scheduleConfig = null;
